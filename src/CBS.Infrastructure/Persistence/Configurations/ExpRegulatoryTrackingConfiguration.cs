@@ -74,6 +74,71 @@ public class ExpRegulatoryTrackingConfiguration : IEntityTypeConfiguration<ExpRe
             .HasMaxLength(50)
             .IsRequired();
 
+        builder.Property(e => e.Phase)
+            .HasConversion<string>()
+            .HasColumnName("phase")
+            .HasMaxLength(50)
+            .IsRequired();
+
+        builder.Property(e => e.CommodityDescription)
+            .HasColumnName("commodity_description")
+            .HasMaxLength(500);
+
+        builder.Property(e => e.PortOfShipment)
+            .HasColumnName("port_of_shipment")
+            .HasMaxLength(100);
+
+        builder.Property(e => e.PortOfDestination)
+            .HasColumnName("port_of_destination")
+            .HasMaxLength(100);
+
+        builder.Property(e => e.UnitOfMeasurement)
+            .HasColumnName("unit_of_measurement")
+            .HasMaxLength(20);
+
+        builder.Property(e => e.Quantity)
+            .HasColumnName("quantity")
+            .HasPrecision(18, 4);
+
+        builder.Property(e => e.CertifiedAtUtc)
+            .HasColumnName("certified_at_utc");
+
+        builder.Property(e => e.CertifierUserId)
+            .HasColumnName("certifier_user_id")
+            .HasMaxLength(50);
+
+        builder.Property(e => e.CustomsShippingBillNumber)
+            .HasColumnName("customs_shipping_bill_number")
+            .HasMaxLength(50);
+
+        builder.Property(e => e.CustomsEndorsementDate)
+            .HasColumnName("customs_endorsement_date");
+
+        builder.Property(e => e.BillOfLadingOrAirwayNumber)
+            .HasColumnName("bill_of_lading_or_airway_number")
+            .HasMaxLength(50);
+
+        builder.Property(e => e.CarrierVesselName)
+            .HasColumnName("carrier_vessel_name")
+            .HasMaxLength(100);
+
+        builder.Property(e => e.ShippedGrossInvoiceValue)
+            .HasConversion(
+                v => v == null ? null : JsonSerializer.Serialize(v, JsonOptions),
+                v => v == null ? null : JsonSerializer.Deserialize<Money>(v, JsonOptions))
+            .HasColumnName("shipped_gross_invoice_value_json");
+
+        builder.Property(e => e.EndorsedAtUtc)
+            .HasColumnName("endorsed_at_utc");
+
+        builder.Property(e => e.EndorserUserId)
+            .HasColumnName("endorser_user_id")
+            .HasMaxLength(50);
+
+        builder.Property(e => e.LinkedPrcNumber)
+            .HasColumnName("linked_prc_number")
+            .HasMaxLength(50);
+
         builder.Property(e => e.ReportedToBangladeshBank)
             .HasColumnName("reported_to_bangladesh_bank")
             .IsRequired();

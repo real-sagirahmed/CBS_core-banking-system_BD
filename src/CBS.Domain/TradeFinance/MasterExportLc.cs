@@ -31,6 +31,24 @@ public sealed class MasterExportLc : AggregateRoot<string>
     public DateTime? AuthorizedAtUtc { get; private set; }
     public string? ReplacedContractRef { get; private set; }
 
+    // Export Operations & Regulatory Details (BRPD 5.2.1, 5.2.5)
+    public string? JobNumber { get; private set; }
+    public string? ErcNumber { get; private set; }
+    public bool IsErcValid { get; private set; }
+    public DateOnly? ErcExpiryDate { get; private set; }
+    public string? TradeLicenseNumber { get; private set; }
+    public bool IsTradeLicenseValid { get; private set; }
+    public ExportConfirmationType ConfirmationType { get; private set; } = ExportConfirmationType.None;
+    public string? ConfirmingBankBic { get; private set; }
+    public bool IsTransferable { get; private set; }
+    public Money? TransferredAmount { get; private set; }
+    public string? CentralBankTransferPermitRef { get; private set; }
+    public decimal TransferCommissionBdt { get; private set; }
+    public string? BuyerCreditRating { get; private set; }
+    public string? BuyerRatingAgency { get; private set; }
+    public ExportLienStatus LienStatus { get; private set; } = ExportLienStatus.Unpledged;
+    public Money CumulativePackingCreditAllocatedAmount { get; private set; } = null!;
+
     public Money MaxPermissibleB2bAmount =>
         new Money(
             Math.Round(TotalAmount.Amount * (1m - (ValueAdditionPercentage / 100m)), 2, MidpointRounding.AwayFromZero),
@@ -97,6 +115,7 @@ public sealed class MasterExportLc : AggregateRoot<string>
         TotalAmount = totalAmount;
         ValueAdditionPercentage = valueAdditionPercentage;
         CumulativeB2bAllocatedAmount = Money.Zero(totalAmount.Currency);
+        CumulativePackingCreditAllocatedAmount = Money.Zero(totalAmount.Currency);
         IssueDate = issueDate;
         ExpiryDate = expiryDate;
         LatestShipmentDate = latestShipmentDate;
@@ -234,5 +253,93 @@ public sealed class MasterExportLc : AggregateRoot<string>
         }
 
         Status = MasterLcStatus.Closed;
+    }
+
+    /// <summary>
+    /// Configures export compliance credentials, ERC validity, confirmation, and buyer credit rating (BRPD 5.2.1-xvii, 5.2.5-i).
+    /// </summary>
+    public void SetExportComplianceDetails(
+        string jobNumber,
+        string ercNumber,
+        bool isErcValid,
+        DateOnly ercExpiryDate,
+        string tradeLicenseNumber,
+        bool isTradeLicenseValid,
+        ExportConfirmationType confirmationType,
+        string? confirmingBankBic,
+        bool isTransferable,
+        string? buyerCreditRating,
+        string? buyerRatingAgency)
+    {
+        if (string.IsNullOrWhiteSpace(jobNumber))
+            throw new ArgumentException("Job Number is required for export tracking.", nameof(jobNumber));
+        if (string.IsNullOrWhiteSpace(ercNumber))
+            throw new ArgumentException("ERC Number is required (BRPD 5.2.1-xvii).", nameof(ercNumber));
+        if (!isErcValid)
+            throw new InvariantViolationException("InvalidErcInvariant", "BRPD 5.2.1-xvii", "Exporter ERC is invalid or expired.");
+        if (!isTradeLicenseValid)
+            throw new InvariantViolationException("InvalidTradeLicenseInvariant", "BRPD 5.2.1-xvii", "Exporter Trade License is invalid or expired.");
+
+        JobNumber = jobNumber.Trim().ToUpperInvariant();
+        ErcNumber = ercNumber.Trim().ToUpperInvariant();
+        IsErcValid = isErcValid;
+        ErcExpiryDate = ercExpiryDate;
+        TradeLicenseNumber = tradeLicenseNumber.Trim();
+        IsTradeLicenseValid = isTradeLicenseValid;
+        ConfirmationType = confirmationType;
+        ConfirmingBankBic = confirmingBankBic?.Trim().ToUpperInvariant();
+        IsTransferable = isTransferable;
+        BuyerCreditRating = buyerCreditRating?.Trim();
+        BuyerRatingAgency = buyerRatingAgency?.Trim();
+    }
+
+    /// <summary>
+    /// Marks lien on Master LC / Sales Contract for Back-to-Back (BTB) LC issuance (BRPD 5.2.1-viii, xiv, 5.2.5-i).
+    /// </summary>
+    public void MarkLienForBtb(string jobNumber)
+    {
+        if (Status != MasterLcStatus.Active)
+            throw new InvalidOperationException($"Cannot mark lien on Master LC in status '{Status}'. Must be Active.");
+
+        if (string.IsNullOrWhiteSpace(jobNumber))
+            throw new ArgumentException("Job Number is required to mark lien (BRPD 5.2.1-viii, 5.2.5-i).", nameof(jobNumber));
+
+        JobNumber = jobNumber.Trim().ToUpperInvariant();
+        LienStatus = ExportLienStatus.LienMarkedForBtb;
+    }
+
+    /// <summary>
+    /// Allocates Packing Credit (PC) pre-shipment limit against Master LC (BRPD 5.2.3-ii, vi).
+    /// </summary>
+    public void AllocatePackingCreditLimit(Money pcAmount)
+    {
+        ArgumentNullException.ThrowIfNull(pcAmount, nameof(pcAmount));
+
+        if (Status != MasterLcStatus.Active)
+            throw new InvalidOperationException($"Cannot allocate Packing Credit against Master LC in status '{Status}'. Must be Active.");
+
+        if (pcAmount.Currency != TotalAmount.Currency)
+            throw new InvalidOperationException("Packing credit amount currency must match Master LC currency.");
+
+        var totalCommitted = CumulativeB2bAllocatedAmount + CumulativePackingCreditAllocatedAmount + pcAmount;
+        if (totalCommitted > TotalAmount)
+        {
+            throw new InvariantViolationException(
+                "PackingCreditExceedsCeilingInvariant",
+                "BRPD Circular 12/2024 (5.2.3-vi)",
+                $"Total committed obligations ({totalCommitted.Amount} {totalCommitted.Currency}) exceeds Master LC limit ({TotalAmount.Amount} {TotalAmount.Currency}).");
+        }
+
+        CumulativePackingCreditAllocatedAmount += pcAmount;
+    }
+
+    /// <summary>
+    /// Releases Packing Credit limit upon liquidation from export proceeds (BRPD 5.2.4-ii).
+    /// </summary>
+    public void ReleasePackingCreditLimit(Money pcAmount)
+    {
+        ArgumentNullException.ThrowIfNull(pcAmount, nameof(pcAmount));
+        decimal newAmount = Math.Max(0m, CumulativePackingCreditAllocatedAmount.Amount - pcAmount.Amount);
+        CumulativePackingCreditAllocatedAmount = new Money(newAmount, CumulativePackingCreditAllocatedAmount.Currency);
     }
 }

@@ -176,6 +176,23 @@ public interface IGeneralLedgerService
         string? checkerUserId = null,
         CancellationToken ct = default);
 
+    Task<FinancialVoucher> PostExportProceedsRealizationAsync(
+        string branchSol,
+        string billNumber,
+        string expNumber,
+        decimal grossProceedsBdt,
+        decimal foreignAgentCommissionBdt,
+        decimal localAgentCommissionBdt,
+        decimal btbSundryRetentionBdt,
+        decimal loanLiquidationBdt,
+        decimal aitTaxBdt,
+        decimal erqRetentionBdt,
+        decimal netCreditedToCasaBdt,
+        string exporterAccountNumber,
+        string makerUserId,
+        string? checkerUserId = null,
+        CancellationToken ct = default);
+
     Task<FinancialVoucher> ReverseVoucherAsync(
         string voucherNumber,
         string reversalMakerUserId,

@@ -111,8 +111,82 @@ public class MasterExportLcConfiguration : IEntityTypeConfiguration<MasterExport
             .HasColumnName("replaced_contract_ref")
             .HasMaxLength(50);
 
+        builder.Property(m => m.JobNumber)
+            .HasColumnName("job_number")
+            .HasMaxLength(50);
+
+        builder.Property(m => m.ErcNumber)
+            .HasColumnName("erc_number")
+            .HasMaxLength(50);
+
+        builder.Property(m => m.IsErcValid)
+            .HasColumnName("is_erc_valid")
+            .IsRequired();
+
+        builder.Property(m => m.ErcExpiryDate)
+            .HasColumnName("erc_expiry_date");
+
+        builder.Property(m => m.TradeLicenseNumber)
+            .HasColumnName("trade_license_number")
+            .HasMaxLength(50);
+
+        builder.Property(m => m.IsTradeLicenseValid)
+            .HasColumnName("is_trade_license_valid")
+            .IsRequired();
+
+        builder.Property(m => m.ConfirmationType)
+            .HasConversion<string>()
+            .HasColumnName("confirmation_type")
+            .HasMaxLength(50)
+            .IsRequired();
+
+        builder.Property(m => m.ConfirmingBankBic)
+            .HasColumnName("confirming_bank_bic")
+            .HasMaxLength(20);
+
+        builder.Property(m => m.IsTransferable)
+            .HasColumnName("is_transferable")
+            .IsRequired();
+
+        builder.Property(m => m.TransferredAmount)
+            .HasConversion(
+                v => v == null ? null : JsonSerializer.Serialize(v, JsonOptions),
+                v => v == null ? null : JsonSerializer.Deserialize<Money>(v, JsonOptions))
+            .HasColumnName("transferred_amount_json");
+
+        builder.Property(m => m.CentralBankTransferPermitRef)
+            .HasColumnName("central_bank_transfer_permit_ref")
+            .HasMaxLength(100);
+
+        builder.Property(m => m.TransferCommissionBdt)
+            .HasColumnName("transfer_commission_bdt")
+            .HasPrecision(18, 2);
+
+        builder.Property(m => m.BuyerCreditRating)
+            .HasColumnName("buyer_credit_rating")
+            .HasMaxLength(50);
+
+        builder.Property(m => m.BuyerRatingAgency)
+            .HasColumnName("buyer_rating_agency")
+            .HasMaxLength(100);
+
+        builder.Property(m => m.LienStatus)
+            .HasConversion<string>()
+            .HasColumnName("lien_status")
+            .HasMaxLength(50)
+            .IsRequired();
+
+        builder.Property(m => m.CumulativePackingCreditAllocatedAmount)
+            .HasConversion(
+                v => JsonSerializer.Serialize(v, JsonOptions),
+                v => JsonSerializer.Deserialize<Money>(v, JsonOptions)!)
+            .HasColumnName("cumulative_pc_allocated_amount_json")
+            .IsRequired();
+
         builder.Ignore(m => m.MaxPermissibleB2bAmount);
         builder.Ignore(m => m.RemainingB2bCapacity);
         builder.Ignore(m => m.DomainEvents);
+
+        builder.HasIndex(m => m.JobNumber).HasDatabaseName("ix_master_export_lc_job");
     }
 }

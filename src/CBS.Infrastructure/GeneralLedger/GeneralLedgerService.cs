@@ -783,6 +783,121 @@ public class GeneralLedgerService : IGeneralLedgerService
         return voucher;
     }
 
+    public async Task<FinancialVoucher> PostExportProceedsRealizationAsync(
+        string branchSol,
+        string billNumber,
+        string expNumber,
+        decimal grossProceedsBdt,
+        decimal foreignAgentCommissionBdt,
+        decimal localAgentCommissionBdt,
+        decimal btbSundryRetentionBdt,
+        decimal loanLiquidationBdt,
+        decimal aitTaxBdt,
+        decimal erqRetentionBdt,
+        decimal netCreditedToCasaBdt,
+        string exporterAccountNumber,
+        string makerUserId,
+        string? checkerUserId = null,
+        CancellationToken ct = default)
+    {
+        var voucherNumber = GenerateVoucherNumber(branchSol, VoucherType.Transfer);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var effectiveChecker = string.IsNullOrWhiteSpace(checkerUserId) || checkerUserId == makerUserId
+            ? "SYSTEM_GL_AUTOPOST"
+            : checkerUserId;
+
+        var voucher = new FinancialVoucher(voucherNumber, branchSol, VoucherType.Transfer, today, makerUserId);
+
+        // Debit: Nostro Foreign Currency Inflow (Asset)
+        voucher.AddEntry(
+            StandardGlAccounts.NostroForeignCurrencyBalances,
+            DebitCredit.Debit,
+            Money.Bdt(grossProceedsBdt),
+            1.0m,
+            $"Export Proceeds Nostro Inward Settlement for Bill {billNumber} / EXP {expNumber}");
+
+        // Credit 1: Foreign Agent Commission
+        if (foreignAgentCommissionBdt > 0)
+        {
+            voucher.AddEntry(
+                StandardGlAccounts.PayOrderPayable,
+                DebitCredit.Credit,
+                Money.Bdt(foreignAgentCommissionBdt),
+                1.0m,
+                $"Foreign Agent Commission Payable for Bill {billNumber}");
+        }
+
+        // Credit 2: Local Agent Commission
+        if (localAgentCommissionBdt > 0)
+        {
+            voucher.AddEntry(
+                StandardGlAccounts.PayOrderPayable,
+                DebitCredit.Credit,
+                Money.Bdt(localAgentCommissionBdt),
+                1.0m,
+                $"Local Agent Commission Payable for Bill {billNumber}");
+        }
+
+        // Credit 3: Back-to-Back (BTB) LC Sundry Margin Retention
+        if (btbSundryRetentionBdt > 0)
+        {
+            voucher.AddEntry(
+                StandardGlAccounts.CustomerCashMarginDeposit,
+                DebitCredit.Credit,
+                Money.Bdt(btbSundryRetentionBdt),
+                1.0m,
+                $"BTB LC Sundry FC Retention for Bill {billNumber} / EXP {expNumber}");
+        }
+
+        // Credit 4: Pre-Shipment PC / FDBP Loan Liquidation
+        if (loanLiquidationBdt > 0)
+        {
+            voucher.AddEntry(
+                StandardGlAccounts.CustomerLoansAdvances,
+                DebitCredit.Credit,
+                Money.Bdt(loanLiquidationBdt),
+                1.0m,
+                $"Packing Credit / FDBP Debt Liquidation for Bill {billNumber}");
+        }
+
+        // Credit 5: Advance Income Tax (AIT at source under NBR rules)
+        if (aitTaxBdt > 0)
+        {
+            voucher.AddEntry(
+                StandardGlAccounts.StatutorySourceTaxPayable,
+                DebitCredit.Credit,
+                Money.Bdt(aitTaxBdt),
+                1.0m,
+                $"Export Proceeds AIT Tax Deducted at Source for Bill {billNumber}");
+        }
+
+        // Credit 6: Export Retention Quota (ERQ) FC Account
+        if (erqRetentionBdt > 0)
+        {
+            voucher.AddEntry(
+                StandardGlAccounts.SpecialNoticeDeposit,
+                DebitCredit.Credit,
+                Money.Bdt(erqRetentionBdt),
+                1.0m,
+                $"Export Retention Quota (ERQ) Credit for Exporter {exporterAccountNumber}");
+        }
+
+        // Credit 7: Net Residual Proceeds to Exporter CASA Account
+        if (netCreditedToCasaBdt > 0)
+        {
+            voucher.AddEntry(
+                StandardGlAccounts.CustomerCurrentDeposit,
+                DebitCredit.Credit,
+                Money.Bdt(netCreditedToCasaBdt),
+                1.0m,
+                $"Net Export Proceeds Credited to Exporter CASA {exporterAccountNumber}");
+        }
+
+        voucher.AuthorizeAndPost(effectiveChecker);
+        await _voucherRepository.AddAsync(voucher, ct);
+        return voucher;
+    }
+
     public async Task<FinancialVoucher> ReverseVoucherAsync(
         string voucherNumber,
         string reversalMakerUserId,

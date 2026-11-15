@@ -58,6 +58,10 @@ public class CbsDbContext : DbContext
     public DbSet<InwardDocumentaryCollection> InwardDocumentaryCollections => Set<InwardDocumentaryCollection>();
     public DbSet<ShippingGuarantee> ShippingGuarantees => Set<ShippingGuarantee>();
     public DbSet<ExpRegulatoryTracking> ExpRegulatoryTrackings => Set<ExpRegulatoryTracking>();
+    public DbSet<ExportBill> ExportBills => Set<ExportBill>();
+    public DbSet<PackingCreditFacility> PackingCreditFacilities => Set<PackingCreditFacility>();
+    public DbSet<ProceedsRealizationCertificate> ProceedsRealizationCertificates => Set<ProceedsRealizationCertificate>();
+    public DbSet<ExportProceedsDistributionRecord> ExportProceedsDistributions => Set<ExportProceedsDistributionRecord>();
     public DbSet<TreasuryDeal> TreasuryDeals => Set<TreasuryDeal>();
     public DbSet<TreasurySecurity> TreasurySecurities => Set<TreasurySecurity>();
     public DbSet<AuditJournalEntry> AuditJournalEntries => Set<AuditJournalEntry>();
@@ -223,6 +227,10 @@ public class CbsDbContext : DbContext
         modelBuilder.ApplyConfiguration(new InwardDocumentaryCollectionConfiguration());
         modelBuilder.ApplyConfiguration(new ShippingGuaranteeConfiguration());
         modelBuilder.ApplyConfiguration(new ExpRegulatoryTrackingConfiguration());
+        modelBuilder.ApplyConfiguration(new ExportBillConfiguration());
+        modelBuilder.ApplyConfiguration(new PackingCreditFacilityConfiguration());
+        modelBuilder.ApplyConfiguration(new ProceedsRealizationCertificateConfiguration());
+        modelBuilder.ApplyConfiguration(new ExportProceedsDistributionConfiguration());
         modelBuilder.ApplyConfiguration(new TreasuryDealConfiguration());
         modelBuilder.ApplyConfiguration(new TreasurySecurityConfiguration());
         modelBuilder.ApplyConfiguration(new AuditJournalEntryConfiguration());
@@ -355,6 +363,9 @@ public class CbsDbContext : DbContext
             modelBuilder.Entity<InwardDocumentaryCollection>().Property<uint>("xmin").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
             modelBuilder.Entity<ShippingGuarantee>().Property<uint>("xmin").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
             modelBuilder.Entity<ExpRegulatoryTracking>().Property<uint>("xmin").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
+            modelBuilder.Entity<ExportBill>().Property<uint>("xmin").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
+            modelBuilder.Entity<PackingCreditFacility>().Property<uint>("xmin").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
+            modelBuilder.Entity<ProceedsRealizationCertificate>().Property<uint>("xmin").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
             modelBuilder.Entity<TreasuryDeal>().Property<uint>("xmin").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
             modelBuilder.Entity<TreasurySecurity>().Property<uint>("xmin").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
             modelBuilder.Entity<BfiuRegulatoryReport>().Property<uint>("xmin").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
@@ -462,6 +473,9 @@ public class CbsDbContext : DbContext
             modelBuilder.Entity<InwardDocumentaryCollection>().Property<byte[]>("RowVersion").IsConcurrencyToken();
             modelBuilder.Entity<ShippingGuarantee>().Property<byte[]>("RowVersion").IsConcurrencyToken();
             modelBuilder.Entity<ExpRegulatoryTracking>().Property<byte[]>("RowVersion").IsConcurrencyToken();
+            modelBuilder.Entity<ExportBill>().Property<byte[]>("RowVersion").IsConcurrencyToken();
+            modelBuilder.Entity<PackingCreditFacility>().Property<byte[]>("RowVersion").IsConcurrencyToken();
+            modelBuilder.Entity<ProceedsRealizationCertificate>().Property<byte[]>("RowVersion").IsConcurrencyToken();
             modelBuilder.Entity<TreasuryDeal>().Property<byte[]>("RowVersion").IsConcurrencyToken();
             modelBuilder.Entity<TreasurySecurity>().Property<byte[]>("RowVersion").IsConcurrencyToken();
             modelBuilder.Entity<BfiuRegulatoryReport>().Property<byte[]>("RowVersion").IsConcurrencyToken();

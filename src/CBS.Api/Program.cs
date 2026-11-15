@@ -9106,6 +9106,407 @@ public partial class Program
             }
         });
 
+        // ========================================================================================
+        // MODULE 5.2: EXPORT OPERATIONS ENGINE (BRPD Circular 12, Clauses 5.2.1 - 5.2.10)
+        // ========================================================================================
+        var exportTradeApi = app.MapGroup("/api/v1/export-trade")
+            .WithTags("Module 5.2: Export Operations Engine (BRPD Circular 12)")
+            .RequireRateLimiting("fixed-window-rate-limit");
+
+        // 5.2.1 Advise Export LC and assign Job Number
+        exportTradeApi.MapPost("/lcs/advise", async (
+            AdviseExportLcRequest request,
+            IExportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.AdviseMasterExportLcAsync(request, ct);
+                return Results.Created($"/api/v1/export-trade/lcs/{result.MasterLcNumber}", result);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.2.1 Authorize Master Export LC
+        exportTradeApi.MapPost("/lcs/{masterLcNumber}/authorize", async (
+            string masterLcNumber,
+            AuthorizeMasterExportLcApiRequest request,
+            IExportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.AuthorizeMasterExportLcAsync(masterLcNumber, request.CheckerUserId, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.2.1-viii Mark Lien for Back-to-Back LC
+        exportTradeApi.MapPost("/lcs/{masterLcNumber}/lien-btb", async (
+            string masterLcNumber,
+            MarkExportLcLienRequest request,
+            IExportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var cmd = request with { MasterLcNumber = masterLcNumber };
+                var result = await service.MarkLienForBtbAsync(cmd, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.2.1 Query Master Export LC
+        exportTradeApi.MapGet("/lcs/{masterLcNumber}", async (
+            string masterLcNumber,
+            IExportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.GetMasterLcByNumberAsync(masterLcNumber, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+        });
+
+        // 5.2.2-iii & 5.2.7 Phase 1: Certify & Issue EXP Form
+        exportTradeApi.MapPost("/exp/issue-phase1", async (
+            IssueExpFormPhase1Request request,
+            IExportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.IssueExpFormPhase1Async(request, ct);
+                return Results.Created($"/api/v1/export-trade/exp/{result.ExpNumber}", result);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.2.7 Phase 2: Endorse Customs Shipping Docs
+        exportTradeApi.MapPost("/exp/{expNumber}/endorse-phase2", async (
+            string expNumber,
+            EndorseExpCustomsPhase2Request request,
+            IExportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var cmd = request with { ExpNumber = expNumber };
+                var result = await service.EndorseExpCustomsPhase2Async(cmd, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.2.7 Query EXP Form Details
+        exportTradeApi.MapGet("/exp/{expNumber}", async (
+            string expNumber,
+            IExportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.GetExpFormByNumberAsync(expNumber, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+        });
+
+        // 5.2.2 & 5.2.6 Lodge Export Bill (FDBP / FDBC / IDBP)
+        exportTradeApi.MapPost("/bills/lodge", async (
+            LodgeExportBillRequest request,
+            IExportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.LodgeExportBillAsync(request, ct);
+                return Results.Created($"/api/v1/export-trade/bills/{result.BillNumber}", result);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.2.2-vi Negotiate FDBP Export Bill
+        exportTradeApi.MapPost("/bills/{billNumber}/negotiate", async (
+            string billNumber,
+            NegotiateFdbpBillRequest request,
+            IExportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var cmd = request with { BillNumber = billNumber };
+                var result = await service.NegotiateFdbpBillAsync(cmd, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.2.2-viii Drawee Acceptance of Export Bill
+        exportTradeApi.MapPost("/bills/{billNumber}/drawee-accept", async (
+            string billNumber,
+            DraweeAcceptExportBillRequest request,
+            IExportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var cmd = request with { BillNumber = billNumber };
+                var result = await service.RecordDraweeAcceptanceAsync(cmd, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.2.2-vii Discount Export Bill Post-Acceptance
+        exportTradeApi.MapPost("/bills/{billNumber}/discount", async (
+            string billNumber,
+            DiscountExportBillRequest request,
+            IExportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var cmd = request with { BillNumber = billNumber };
+                var result = await service.DiscountExportBillAsync(cmd, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.2.2 Query Export Bill
+        exportTradeApi.MapGet("/bills/{billNumber}", async (
+            string billNumber,
+            IExportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.GetExportBillByNumberAsync(billNumber, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+        });
+
+        // 5.2.3 Book Pre-Shipment Packing Credit (PC) Facility
+        exportTradeApi.MapPost("/packing-credits/book", async (
+            BookPackingCreditRequest request,
+            IExportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.BookPackingCreditAsync(request, ct);
+                return Results.Created($"/api/v1/export-trade/packing-credits/{result.AccountNumber}", result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.2.3 Authorize Packing Credit Facility
+        exportTradeApi.MapPost("/packing-credits/{accountNumber}/authorize", async (
+            string accountNumber,
+            AuthorizePackingCreditApiRequest request,
+            IExportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.AuthorizePackingCreditAsync(accountNumber, request.CheckerUserId, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.2.3 Disburse Packing Credit Loan
+        exportTradeApi.MapPost("/packing-credits/{accountNumber}/disburse", async (
+            string accountNumber,
+            DisbursePackingCreditApiRequest request,
+            IExportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var cmd = new DisbursePackingCreditRequest(accountNumber, request.DisbursementAmount, request.Currency, request.DisbursingUserId);
+                var result = await service.DisbursePackingCreditAsync(cmd, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.2.3 Query Packing Credit Facility
+        exportTradeApi.MapGet("/packing-credits/{accountNumber}", async (
+            string accountNumber,
+            IExportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.GetPackingCreditByNumberAsync(accountNumber, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+        });
+
+        // 5.2.4 & 5.2.8 Execute 7-Tier Proceeds Realization Waterfall
+        exportTradeApi.MapPost("/proceeds/realize-waterfall", async (
+            ExecuteProceedsRealizationWaterfallRequest request,
+            IExportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.ExecuteProceedsWaterfallAsync(request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.2.9 Query Proceeds Realization Certificate (PRC)
+        exportTradeApi.MapGet("/prc/{prcNumber}", async (
+            string prcNumber,
+            IExportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.GetPrcByNumberAsync(prcNumber, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+        });
+
+        // 5.2.10 Claim Cash Subsidy / Export Incentive within 6 Months
+        exportTradeApi.MapPost("/prc/{prcNumber}/claim-cash-subsidy", async (
+            string prcNumber,
+            ClaimCashSubsidyApiRequest request,
+            IExportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var cmd = new ClaimCashSubsidyRequest(prcNumber, request.ClaimAmount, request.ClaimDate, request.OfficerUserId);
+                var result = await service.ClaimCashSubsidyAsync(cmd, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.2.10 Evaluate 120-Day Overdue Export Bills
+        exportTradeApi.MapPost("/bills/evaluate-overdue", async (
+            EvaluateOverdueBillsApiRequest? request,
+            IExportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            var date = request?.AsOfDate ?? DateTime.UtcNow;
+            var result = await service.EvaluateOverdueExportBillsAsync(date, ct);
+            return Results.Ok(result);
+        });
+
         // --- PRODUCTION HEALTH & PROBE ENDPOINTS ---
         app.MapGet("/health", () => Results.Ok(new
         {
@@ -9207,3 +9608,10 @@ public sealed record AuthorizeAdvancePaymentApiRequest(string CheckerUserId);
 public sealed record TagAdvanceBoeApiRequest(string BillOfEntryNumber);
 public sealed record AcceptInwardCollectionApiRequest(string CheckerUserId);
 public sealed record SettleInwardCollectionApiRequest(string PaymentReference, string SettledByUserId);
+
+// Module 5.2 Export Trade Finance API Requests
+public sealed record AuthorizeMasterExportLcApiRequest(string CheckerUserId);
+public sealed record AuthorizePackingCreditApiRequest(string CheckerUserId);
+public sealed record DisbursePackingCreditApiRequest(decimal DisbursementAmount, string Currency, string DisbursingUserId);
+public sealed record ClaimCashSubsidyApiRequest(decimal ClaimAmount, DateTime ClaimDate, string OfficerUserId);
+public sealed record EvaluateOverdueBillsApiRequest(DateTime? AsOfDate = null);
