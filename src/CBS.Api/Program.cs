@@ -96,6 +96,7 @@ using CBS.Application.BackValue.DTOs;
 using CBS.Application.PaymentInstruments.DTOs;
 using CBS.Application.TelegraphicTransfers.DTOs;
 using CBS.Application.Lending.Continuous.DTOs;
+using CBS.Application.Lending.Term.DTOs;
 using CBS.Domain.BackValue;
 using CBS.Domain.PaymentInstruments;
 using CBS.Domain.TelegraphicTransfers;
@@ -8361,6 +8362,186 @@ public partial class Program
         {
             var result = await service.GetOverdueStockStatementsReportAsync(asOfDate, thresholdDays ?? 30, branchCode, ct);
             return Results.Ok(result);
+        });
+
+        // =========================================================================
+        // FIXED TERM LOANS (AMORTIZATION, MORATORIUM, CAD CHECKLIST & REPAYMENT)
+        // =========================================================================
+        var fixedTermLoansApi = app.MapGroup("/api/v1/fixed-term-loans")
+            .WithTags("Fixed Term Loans");
+
+        fixedTermLoansApi.MapPost("/proposal", async (
+            CreateTermLoanProposalRequest request,
+            IFixedTermLoanService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.CreateProposalAsync(request, ct);
+                return Results.Created($"/api/v1/fixed-term-loans/{result.AccountNumber}", result);
+            }
+            catch (Exception ex) when (ex is InvariantViolationException or ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        fixedTermLoansApi.MapPost("/{accountNumber}/cad-checklist", async (
+            string accountNumber,
+            SubmitCadChecklistRequest request,
+            IFixedTermLoanService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.SubmitCadChecklistAsync(accountNumber, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException)
+            {
+                return Results.NotFound(new { error = $"Fixed term loan '{accountNumber}' not found." });
+            }
+            catch (Exception ex) when (ex is InvariantViolationException or ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        fixedTermLoansApi.MapPost("/{accountNumber}/disburse-tranche", async (
+            string accountNumber,
+            DisburseTrancheRequest request,
+            IFixedTermLoanService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.DisburseTrancheAsync(accountNumber, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException)
+            {
+                return Results.NotFound(new { error = $"Fixed term loan '{accountNumber}' not found." });
+            }
+            catch (Exception ex) when (ex is InvariantViolationException or ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        fixedTermLoansApi.MapGet("/{accountNumber}/schedule", async (
+            string accountNumber,
+            IFixedTermLoanService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.GetScheduleAsync(accountNumber, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException)
+            {
+                return Results.NotFound(new { error = $"Fixed term loan '{accountNumber}' not found." });
+            }
+        });
+
+        fixedTermLoansApi.MapPost("/{accountNumber}/collect-installment", async (
+            string accountNumber,
+            CollectTermLoanInstallmentRequest request,
+            IFixedTermLoanService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.CollectInstallmentAsync(accountNumber, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException)
+            {
+                return Results.NotFound(new { error = $"Fixed term loan '{accountNumber}' not found." });
+            }
+            catch (Exception ex) when (ex is InvariantViolationException or ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        fixedTermLoansApi.MapPost("/{accountNumber}/part-settlement", async (
+            string accountNumber,
+            PartSettlementRequest request,
+            IFixedTermLoanService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.ProcessPartSettlementAsync(accountNumber, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException)
+            {
+                return Results.NotFound(new { error = $"Fixed term loan '{accountNumber}' not found." });
+            }
+            catch (Exception ex) when (ex is InvariantViolationException or ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        fixedTermLoansApi.MapPost("/{accountNumber}/reprice", async (
+            string accountNumber,
+            RepriceLoanRequest request,
+            IFixedTermLoanService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.RepriceLoanAsync(accountNumber, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException)
+            {
+                return Results.NotFound(new { error = $"Fixed term loan '{accountNumber}' not found." });
+            }
+            catch (Exception ex) when (ex is InvariantViolationException or ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        fixedTermLoansApi.MapPost("/{accountNumber}/payoff", async (
+            string accountNumber,
+            string? payoffByUserId,
+            IFixedTermLoanService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.PayoffLoanAsync(accountNumber, payoffByUserId ?? "OFFICER_PAYOFF", ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException)
+            {
+                return Results.NotFound(new { error = $"Fixed term loan '{accountNumber}' not found." });
+            }
+            catch (Exception ex) when (ex is InvariantViolationException or ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        fixedTermLoansApi.MapGet("/{accountNumber}", async (
+            string accountNumber,
+            IFixedTermLoanService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.GetFacilityDetailsAsync(accountNumber, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException)
+            {
+                return Results.NotFound(new { error = $"Fixed term loan '{accountNumber}' not found." });
+            }
         });
 
         // --- PRODUCTION HEALTH & PROBE ENDPOINTS ---

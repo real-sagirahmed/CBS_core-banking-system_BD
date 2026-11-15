@@ -11,6 +11,7 @@ using CBS.Domain.Deposits;
 using CBS.Domain.GeneralLedger;
 using CBS.Domain.Lending;
 using CBS.Domain.Lending.Continuous;
+using CBS.Domain.Lending.Term;
 using CBS.Domain.PaymentInstruments;
 using CBS.Domain.PaymentRails;
 using CBS.Domain.Reconciliation;
@@ -156,6 +157,12 @@ public class CbsDbContext : DbContext
     public DbSet<ContinuousLoanGodownInspection> ContinuousLoanGodownInspections => Set<ContinuousLoanGodownInspection>();
     public DbSet<TemporaryOverdraftRecord> ContinuousLoanTodRecords => Set<TemporaryOverdraftRecord>();
     public DbSet<ContinuousLoanRenewalRecord> ContinuousLoanRenewalRecords => Set<ContinuousLoanRenewalRecord>();
+    public DbSet<FixedTermLoanFacility> FixedTermLoanFacilities => Set<FixedTermLoanFacility>();
+    public DbSet<CadDisbursementChecklist> CadDisbursementChecklists => Set<CadDisbursementChecklist>();
+    public DbSet<RepaymentScheduleItem> TermLoanRepaymentSchedules => Set<RepaymentScheduleItem>();
+    public DbSet<TermLoanTranche> TermLoanTranches => Set<TermLoanTranche>();
+    public DbSet<TermLoanPartSettlementRecord> TermLoanPartSettlementRecords => Set<TermLoanPartSettlementRecord>();
+    public DbSet<TermLoanRepricingRecord> TermLoanRepricingRecords => Set<TermLoanRepricingRecord>();
 
     public CbsDbContext(DbContextOptions<CbsDbContext> options) : base(options)
     {
@@ -306,6 +313,12 @@ public class CbsDbContext : DbContext
         modelBuilder.ApplyConfiguration(new ContinuousLoanGodownInspectionConfiguration());
         modelBuilder.ApplyConfiguration(new TemporaryOverdraftRecordConfiguration());
         modelBuilder.ApplyConfiguration(new ContinuousLoanRenewalRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new FixedTermLoanFacilityConfiguration());
+        modelBuilder.ApplyConfiguration(new CadDisbursementChecklistConfiguration());
+        modelBuilder.ApplyConfiguration(new RepaymentScheduleItemConfiguration());
+        modelBuilder.ApplyConfiguration(new TermLoanTrancheConfiguration());
+        modelBuilder.ApplyConfiguration(new TermLoanPartSettlementRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new TermLoanRepricingRecordConfiguration());
 
         // Concurrency token and partial index enforcement
         if (Database.IsNpgsql())
@@ -401,6 +414,7 @@ public class CbsDbContext : DbContext
             modelBuilder.Entity<PaymentInstrumentStockBook>().Property<uint>("xmin").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
             modelBuilder.Entity<TelegraphicTransfer>().Property<uint>("xmin").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
             modelBuilder.Entity<ContinuousLoanFacility>().Property<uint>("xmin").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
+            modelBuilder.Entity<FixedTermLoanFacility>().Property<uint>("xmin").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
 
             modelBuilder.Entity<UserSession>()
                 .HasIndex(s => s.UserId)
@@ -501,6 +515,7 @@ public class CbsDbContext : DbContext
             modelBuilder.Entity<PaymentInstrumentStockBook>().Property<byte[]>("RowVersion").IsConcurrencyToken();
             modelBuilder.Entity<TelegraphicTransfer>().Property<byte[]>("RowVersion").IsConcurrencyToken();
             modelBuilder.Entity<ContinuousLoanFacility>().Property<byte[]>("RowVersion").IsConcurrencyToken();
+            modelBuilder.Entity<FixedTermLoanFacility>().Property<byte[]>("RowVersion").IsConcurrencyToken();
 
             modelBuilder.Entity<UserSession>()
                 .HasIndex(s => s.UserId)

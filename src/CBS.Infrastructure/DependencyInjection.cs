@@ -180,6 +180,8 @@ public static class DependencyInjection
         services.AddScoped<ITelegraphicTransferService, CBS.Application.TelegraphicTransfers.Services.TelegraphicTransferService>();
         services.AddScoped<IContinuousLoanRepository, EfContinuousLoanRepository>();
         services.AddScoped<IContinuousLoanService, CBS.Application.Lending.Continuous.Services.ContinuousLoanService>();
+        services.AddScoped<IFixedTermLoanRepository, EfFixedTermLoanRepository>();
+        services.AddScoped<IFixedTermLoanService, CBS.Application.Lending.Term.Services.FixedTermLoanService>();
         services.AddHttpClient();
 
         return services;
