@@ -97,10 +97,13 @@ using CBS.Application.PaymentInstruments.DTOs;
 using CBS.Application.TelegraphicTransfers.DTOs;
 using CBS.Application.Lending.Continuous.DTOs;
 using CBS.Application.Lending.Term.DTOs;
+using CBS.Application.Lending.Quard.DTOs;
+using CBS.Application.Lending.Quard.Services;
 using CBS.Domain.BackValue;
 using CBS.Domain.PaymentInstruments;
 using CBS.Domain.TelegraphicTransfers;
 using CBS.Domain.Lending.Continuous;
+using CBS.Domain.Lending.Quard;
 using CBS.Api.Filters;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
@@ -8541,6 +8544,188 @@ public partial class Program
             catch (KeyNotFoundException)
             {
                 return Results.NotFound(new { error = $"Fixed term loan '{accountNumber}' not found." });
+            }
+        });
+
+        // =========================================================================
+        // QUARD ISLAMIC FINANCING (QTDR, QHG, QPF, QBF, QACA - BRPD CIRCULAR 12/2024 MODULE 4.3)
+        // =========================================================================
+        var quardLoansApi = app.MapGroup("/api/v1/quard-loans")
+            .WithTags("Quard Islamic Financing");
+
+        // 4.3.1 Facility Booking
+        quardLoansApi.MapPost("/book", async (
+            BookQuardFacilityRequest request,
+            IQuardLoanService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.BookFacilityAsync(request, ct);
+                return Results.Created($"/api/v1/quard-loans/{result.AccountNumber}", result);
+            }
+            catch (Exception ex) when (ex is InvariantViolationException or ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 4.3.2 Tranche Disbursement
+        quardLoansApi.MapPost("/{accountNumber}/disburse", async (
+            string accountNumber,
+            DisburseQuardTrancheRequest request,
+            IQuardLoanService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.DisburseTrancheAsync(accountNumber, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is InvariantViolationException or ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 4.3.3 Standing Instruction Repayment
+        quardLoansApi.MapPost("/{accountNumber}/standing-instruction-repayment", async (
+            string accountNumber,
+            ExecuteQuardStandingInstructionRepaymentRequest request,
+            IQuardLoanService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.ExecuteStandingInstructionRepaymentAsync(accountNumber, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is InvariantViolationException or ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 4.3.8 Part Settlement
+        quardLoansApi.MapPost("/{accountNumber}/part-settlement", async (
+            string accountNumber,
+            ProcessQuardPartSettlementRequest request,
+            IQuardLoanService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.ProcessPartSettlementAsync(accountNumber, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is InvariantViolationException or ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 4.3.7 Early Redemption Payoff
+        quardLoansApi.MapPost("/{accountNumber}/early-redemption", async (
+            string accountNumber,
+            EarlyRedemptionQuardPayoffRequest request,
+            IQuardLoanService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.EarlyRedemptionPayoffAsync(accountNumber, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is InvariantViolationException or ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 4.3.6 & 4.3.9 Arrears & Provisioning Evaluation
+        quardLoansApi.MapPost("/{accountNumber}/evaluate-arrears", async (
+            string accountNumber,
+            EvaluateQuardArrearsAndProvisioningRequest request,
+            IQuardLoanService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.EvaluateArrearsAndProvisioningAsync(accountNumber, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is InvariantViolationException or ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 4.3.5 Static Data Amendment
+        quardLoansApi.MapPut("/{accountNumber}/static-data", async (
+            string accountNumber,
+            UpdateQuardStaticDataRequest request,
+            IQuardLoanService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.UpdateStaticDataAsync(accountNumber, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is InvariantViolationException or ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 4.3.12 Finance Enquiry
+        quardLoansApi.MapGet("/{accountNumber}", async (
+            string accountNumber,
+            IQuardLoanService service,
+            CancellationToken ct) =>
+        {
+            var result = await service.GetFacilityAsync(accountNumber, ct);
+            return result is null ? Results.NotFound(new { error = $"Quard facility '{accountNumber}' not found." }) : Results.Ok(result);
+        });
+
+        // 4.3.3 Schedule Enquiry
+        quardLoansApi.MapGet("/{accountNumber}/schedule", async (
+            string accountNumber,
+            IQuardLoanService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.GetScheduleAsync(accountNumber, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
             }
         });
 

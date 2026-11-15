@@ -31,6 +31,7 @@ using CBS.Domain.Lending.Agricultural;
 using CBS.Domain.Lending.Discounted;
 using CBS.Domain.Deposits.Multiplication;
 using CBS.Domain.Lending.Demand;
+using CBS.Domain.Lending.Quard;
 using CBS.Infrastructure.Persistence.Configurations;
 using CBS.Infrastructure.Persistence.Configurations.Shariah;
 using CBS.Infrastructure.Persistence.Configurations.Specialized;
@@ -163,6 +164,10 @@ public class CbsDbContext : DbContext
     public DbSet<TermLoanTranche> TermLoanTranches => Set<TermLoanTranche>();
     public DbSet<TermLoanPartSettlementRecord> TermLoanPartSettlementRecords => Set<TermLoanPartSettlementRecord>();
     public DbSet<TermLoanRepricingRecord> TermLoanRepricingRecords => Set<TermLoanRepricingRecord>();
+    public DbSet<QuardLoanFacility> QuardLoanFacilities => Set<QuardLoanFacility>();
+    public DbSet<QuardTranche> QuardTranches => Set<QuardTranche>();
+    public DbSet<QuardRepaymentScheduleItem> QuardRepaymentSchedules => Set<QuardRepaymentScheduleItem>();
+    public DbSet<QuardPartSettlementRecord> QuardPartSettlementRecords => Set<QuardPartSettlementRecord>();
 
     public CbsDbContext(DbContextOptions<CbsDbContext> options) : base(options)
     {
@@ -319,6 +324,10 @@ public class CbsDbContext : DbContext
         modelBuilder.ApplyConfiguration(new TermLoanTrancheConfiguration());
         modelBuilder.ApplyConfiguration(new TermLoanPartSettlementRecordConfiguration());
         modelBuilder.ApplyConfiguration(new TermLoanRepricingRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new QuardLoanFacilityConfiguration());
+        modelBuilder.ApplyConfiguration(new QuardTrancheConfiguration());
+        modelBuilder.ApplyConfiguration(new QuardRepaymentScheduleItemConfiguration());
+        modelBuilder.ApplyConfiguration(new QuardPartSettlementRecordConfiguration());
 
         // Concurrency token and partial index enforcement
         if (Database.IsNpgsql())
@@ -415,6 +424,7 @@ public class CbsDbContext : DbContext
             modelBuilder.Entity<TelegraphicTransfer>().Property<uint>("xmin").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
             modelBuilder.Entity<ContinuousLoanFacility>().Property<uint>("xmin").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
             modelBuilder.Entity<FixedTermLoanFacility>().Property<uint>("xmin").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
+            modelBuilder.Entity<QuardLoanFacility>().Property<uint>("xmin").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
 
             modelBuilder.Entity<UserSession>()
                 .HasIndex(s => s.UserId)
@@ -516,6 +526,7 @@ public class CbsDbContext : DbContext
             modelBuilder.Entity<TelegraphicTransfer>().Property<byte[]>("RowVersion").IsConcurrencyToken();
             modelBuilder.Entity<ContinuousLoanFacility>().Property<byte[]>("RowVersion").IsConcurrencyToken();
             modelBuilder.Entity<FixedTermLoanFacility>().Property<byte[]>("RowVersion").IsConcurrencyToken();
+            modelBuilder.Entity<QuardLoanFacility>().Property<byte[]>("RowVersion").IsConcurrencyToken();
 
             modelBuilder.Entity<UserSession>()
                 .HasIndex(s => s.UserId)
