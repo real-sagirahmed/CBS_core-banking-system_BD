@@ -47,6 +47,25 @@ public sealed class DocumentaryCredit : AggregateRoot<string>
     public string? CheckerUserId { get; private set; }
     public DateTime? AuthorizedAtUtc { get; private set; }
 
+    // Regulatory & Trade Details (BRPD 5.1.1-ii, viii, ix, x, xliv)
+    public string? LcaNumber { get; private set; }
+    public string? ImpFormNumber { get; private set; }
+    public string? InsuranceCoverNoteNumber { get; private set; }
+    public string? InsuranceCompanyName { get; private set; }
+    public DateTime? InsuranceDate { get; private set; }
+    public Money? InsurancePremiumAmount { get; private set; }
+    public bool RequiresPsi { get; private set; }
+    public string? PsiCompanyName { get; private set; }
+    public string? ProformaInvoiceNumber { get; private set; }
+    public DateTime? ProformaInvoiceDate { get; private set; }
+    public Money TotalUtilizedAmount { get; private set; } = null!;
+    public string? CancellationReason { get; private set; }
+    public DateTime? CancelledAtUtc { get; private set; }
+    public string? CancelledByUserId { get; private set; }
+
+    private readonly List<ImportLcAmendment> _amendments = new();
+    public IReadOnlyCollection<ImportLcAmendment> Amendments => _amendments.AsReadOnly();
+
     #pragma warning disable CS8618
     private DocumentaryCredit() : base(string.Empty) { }
     #pragma warning restore CS8618
@@ -170,10 +189,146 @@ public sealed class DocumentaryCredit : AggregateRoot<string>
             EdfRefinanced = edfRefinanced,
             MakerUserId = makerUserId.Trim(),
             BranchCode = string.IsNullOrWhiteSpace(branchCode) ? "001" : branchCode.Trim(),
-            CustomerDepositAccountNumber = customerDepositAccountNumber?.Trim()
+            CustomerDepositAccountNumber = customerDepositAccountNumber?.Trim(),
+            TotalUtilizedAmount = new Money(0m, amount.Currency)
         };
 
         return lc;
+    }
+
+    /// <summary>
+    /// Configures trade, regulatory, and insurance credentials (BRPD 5.1.1-ii, viii, ix, x, xliv).
+    /// </summary>
+    public void SetTradeDetails(
+        string? lcaNumber,
+        string? impFormNumber,
+        string? proformaInvoiceNumber,
+        DateTime? proformaInvoiceDate,
+        string? insuranceCoverNoteNumber,
+        string? insuranceCompanyName,
+        DateTime? insuranceDate,
+        Money? insurancePremiumAmount,
+        bool requiresPsi,
+        string? psiCompanyName)
+    {
+        LcaNumber = lcaNumber?.Trim();
+        ImpFormNumber = impFormNumber?.Trim();
+        ProformaInvoiceNumber = proformaInvoiceNumber?.Trim();
+        ProformaInvoiceDate = proformaInvoiceDate;
+        InsuranceCoverNoteNumber = insuranceCoverNoteNumber?.Trim();
+        InsuranceCompanyName = insuranceCompanyName?.Trim();
+        InsuranceDate = insuranceDate;
+        InsurancePremiumAmount = insurancePremiumAmount;
+        RequiresPsi = requiresPsi;
+        PsiCompanyName = psiCompanyName?.Trim();
+    }
+
+    /// <summary>
+    /// Drafts an LC amendment with monotonic sequence numbering and invariant validation (BRPD 5.1.1-xlv).
+    /// </summary>
+    public ImportLcAmendment DraftAmendment(
+        int amendmentNo,
+        Money amountDelta,
+        DateTime? newExpiryDate,
+        DateTime? newShipmentDate,
+        string narrative,
+        string makerUserId)
+    {
+        if (Status != LcStatus.Issued && Status != LcStatus.BillLodged)
+            throw new InvalidOperationException($"Cannot amend LC in status '{Status}'. LC must be Issued or BillLodged.");
+
+        int expectedNextNo = _amendments.Count + 1;
+        if (amendmentNo != expectedNextNo)
+            throw new InvalidOperationException($"Invalid amendment number {amendmentNo}. Expected next amendment number is {expectedNextNo}.");
+
+        if (amountDelta.Currency != Amount.Currency)
+            throw new InvalidOperationException("Amendment amount currency must match LC currency.");
+
+        if (amountDelta.Amount < 0 && (Amount.Amount + amountDelta.Amount) < TotalUtilizedAmount.Amount)
+            throw new InvalidOperationException($"Regulatory Invariant Violation [BRPD 5.1.1-xlv]: Cannot decrease LC amount below already utilized bill amount ({TotalUtilizedAmount.Amount} {TotalUtilizedAmount.Currency}).");
+
+        var effectiveExpiry = newExpiryDate ?? ExpiryDate;
+        var effectiveShipment = newShipmentDate ?? LatestShipmentDate;
+
+        if (effectiveShipment > effectiveExpiry)
+            throw new InvalidOperationException("Regulatory Invariant Violation [BRPD 5.1.1-xiv]: Latest shipment date cannot be after expiry date.");
+
+        var amendment = ImportLcAmendment.CreateDraft(
+            lcNumber: LcNumber,
+            amendmentNumber: amendmentNo,
+            amendmentDate: DateTime.UtcNow,
+            amountDelta: amountDelta,
+            newExpiryDate: newExpiryDate,
+            newShipmentDate: newShipmentDate,
+            narrative: narrative,
+            makerUserId: makerUserId);
+
+        _amendments.Add(amendment);
+        return amendment;
+    }
+
+    /// <summary>
+    /// Authorizes an amendment by an independent checker, applies changes to LC state, and generates SWIFT MT707 (BRPD 5.1.1-xlv).
+    /// </summary>
+    public ImportLcAmendment AuthorizeAmendment(
+        int amendmentNo,
+        string checkerUserId,
+        string issuingBankBic = "S7BDBD2X")
+    {
+        var amendment = _amendments.FirstOrDefault(a => a.AmendmentNumber == amendmentNo)
+            ?? throw new KeyNotFoundException($"Amendment #{amendmentNo} not found for LC '{LcNumber}'.");
+
+        amendment.Authorize(checkerUserId, issuingBankBic, AdvisingBankBic);
+
+        // Apply amendment to LC root state
+        if (amendment.AmountDelta.Amount != 0)
+        {
+            var newTotal = Amount.Amount + amendment.AmountDelta.Amount;
+            Amount = new Money(newTotal, Amount.Currency);
+        }
+
+        if (amendment.NewExpiryDate.HasValue)
+            ExpiryDate = amendment.NewExpiryDate.Value;
+
+        if (amendment.NewShipmentDate.HasValue)
+            LatestShipmentDate = amendment.NewShipmentDate.Value;
+
+        return amendment;
+    }
+
+    /// <summary>
+    /// Records bill utilization against LC and checks for available ceiling (BRPD 5.1.3-v).
+    /// </summary>
+    public void RecordBillUtilization(Money billAmount)
+    {
+        if (billAmount.Currency != Amount.Currency)
+            throw new InvalidOperationException("Bill currency must match LC currency.");
+
+        decimal toleranceBuffer = Amount.Amount * (TolerancePercentage / 100m);
+        decimal maxPermitted = Amount.Amount + toleranceBuffer;
+
+        if ((TotalUtilizedAmount.Amount + billAmount.Amount) > maxPermitted)
+            throw new InvalidOperationException($"Regulatory Invariant Violation [BRPD 5.1.3-v]: Bill amount ({billAmount.Amount}) exceeds available unutilized LC limit ({maxPermitted - TotalUtilizedAmount.Amount} {Amount.Currency}).");
+
+        TotalUtilizedAmount = new Money(TotalUtilizedAmount.Amount + billAmount.Amount, Amount.Currency);
+        Status = LcStatus.BillLodged;
+    }
+
+    /// <summary>
+    /// Closes or cancels the LC and releases contingent liabilities (BRPD 5.1.1-xlvii).
+    /// </summary>
+    public void CancelAndClose(string reason, string cancelledByUserId)
+    {
+        if (Status == LcStatus.Retired || Status == LcStatus.Cancelled)
+            throw new InvalidOperationException($"LC '{LcNumber}' is already in terminal state '{Status}'.");
+
+        if (TotalUtilizedAmount.Amount > 0 && Status == LcStatus.BillLodged)
+            throw new InvalidOperationException("Cannot cancel LC with outstanding un-retired bills.");
+
+        Status = LcStatus.Cancelled;
+        CancellationReason = reason?.Trim() ?? "LC Cancelled by User";
+        CancelledAtUtc = DateTime.UtcNow;
+        CancelledByUserId = cancelledByUserId.Trim();
     }
 
     /// <summary>

@@ -20,6 +20,7 @@ using CBS.Application.Specialized;
 using CBS.Application.Specialized.Commands;
 using CBS.Application.TradeFinance;
 using CBS.Application.TradeFinance.Commands;
+using CBS.Application.TradeFinance.Services;
 using CBS.Application.Reconciliation;
 using CBS.Application.Reconciliation.Services;
 using CBS.Application.StandingInstructions.Commands;
@@ -77,6 +78,8 @@ public static class DependencyInjection
         services.AddScoped<IDepositLifecycleService, DepositLifecycleService>();
         services.AddScoped<ILoanAccountRepository, EfLoanAccountRepository>();
         services.AddScoped<ITradeFinanceRepository, EfTradeFinanceRepository>();
+        services.AddScoped<IImportTradeFinanceRepository, EfImportTradeFinanceRepository>();
+        services.AddScoped<IImportTradeFinanceService, ImportTradeFinanceService>();
         services.AddScoped<ITreasuryRepository, EfTreasuryRepository>();
         services.AddScoped<ISecurityAuditRepository, EfSecurityAuditRepository>();
         services.AddScoped<IAiKnowledgeRepository, EfAiKnowledgeRepository>();

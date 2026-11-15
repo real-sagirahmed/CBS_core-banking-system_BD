@@ -193,6 +193,71 @@ public class DocumentaryCreditConfiguration : IEntityTypeConfiguration<Documenta
         builder.Property(c => c.AuthorizedAtUtc)
             .HasColumnName("authorized_at_utc");
 
+        builder.Property(c => c.LcaNumber)
+            .HasColumnName("lca_number")
+            .HasMaxLength(50);
+
+        builder.Property(c => c.ImpFormNumber)
+            .HasColumnName("imp_form_number")
+            .HasMaxLength(50);
+
+        builder.Property(c => c.InsuranceCoverNoteNumber)
+            .HasColumnName("insurance_cover_note_number")
+            .HasMaxLength(50);
+
+        builder.Property(c => c.InsuranceCompanyName)
+            .HasColumnName("insurance_company_name")
+            .HasMaxLength(200);
+
+        builder.Property(c => c.InsuranceDate)
+            .HasColumnName("insurance_date");
+
+        builder.Property(c => c.InsurancePremiumAmount)
+            .HasConversion(
+                v => v == null ? null : JsonSerializer.Serialize(v, JsonOptions),
+                v => v == null ? null : JsonSerializer.Deserialize<Money>(v, JsonOptions))
+            .HasColumnName("insurance_premium_amount_json");
+
+        builder.Property(c => c.RequiresPsi)
+            .HasColumnName("requires_psi")
+            .IsRequired();
+
+        builder.Property(c => c.PsiCompanyName)
+            .HasColumnName("psi_company_name")
+            .HasMaxLength(200);
+
+        builder.Property(c => c.ProformaInvoiceNumber)
+            .HasColumnName("proforma_invoice_number")
+            .HasMaxLength(50);
+
+        builder.Property(c => c.ProformaInvoiceDate)
+            .HasColumnName("proforma_invoice_date");
+
+        builder.Property(c => c.TotalUtilizedAmount)
+            .HasConversion(
+                v => JsonSerializer.Serialize(v, JsonOptions),
+                v => JsonSerializer.Deserialize<Money>(v, JsonOptions)!)
+            .HasColumnName("total_utilized_amount_json")
+            .IsRequired();
+
+        builder.Property(c => c.CancellationReason)
+            .HasColumnName("cancellation_reason")
+            .HasMaxLength(500);
+
+        builder.Property(c => c.CancelledAtUtc)
+            .HasColumnName("cancelled_at_utc");
+
+        builder.Property(c => c.CancelledByUserId)
+            .HasColumnName("cancelled_by_user_id")
+            .HasMaxLength(50);
+
+        builder.HasMany(c => c.Amendments)
+            .WithOne()
+            .HasForeignKey(a => a.LcNumber)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Navigation(c => c.Amendments).UsePropertyAccessMode(PropertyAccessMode.Field);
+
         builder.Ignore(c => c.DomainEvents);
 
         builder.HasIndex(c => c.BranchCode).HasDatabaseName("ix_trade_lc_branch");

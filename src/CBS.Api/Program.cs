@@ -50,6 +50,7 @@ using CBS.Application.TermDeposits.Commands;
 using CBS.Application.TermDeposits.DTOs;
 using CBS.Application.TradeFinance.Commands;
 using CBS.Application.TradeFinance.DTOs;
+using CBS.Application.TradeFinance.Services;
 using CBS.Application.Treasury.Commands;
 using CBS.Application.Treasury.DTOs;
 using CBS.Application.Remittance;
@@ -8729,6 +8730,382 @@ public partial class Program
             }
         });
 
+        // =========================================================================
+        // MODULE 5.1: IMPORT TRADE FINANCE (BRPD CIRCULAR 12/2024, CLAUSES 5.0 - 5.1.11)
+        // =========================================================================
+        var importTradeApi = app.MapGroup("/api/v1/import-trade")
+            .WithTags("Import Trade Finance");
+
+        // 5.1.1 Trade Credentials, Regulatory LCA/IMP & Insurance
+        importTradeApi.MapPut("/lcs/{lcNumber}/trade-details", async (
+            string lcNumber,
+            SetLcTradeDetailsRequest request,
+            IImportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                if (!string.Equals(lcNumber, request.LcNumber, StringComparison.OrdinalIgnoreCase))
+                    return Results.BadRequest(new { error = "Route LC number does not match payload." });
+
+                await service.SetTradeDetailsAsync(request, ct);
+                return Results.Ok(new { message = $"Trade details updated for LC {lcNumber}." });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.1.1-xlv Draft LC Amendment (MT707)
+        importTradeApi.MapPost("/lcs/{lcNumber}/amendments", async (
+            string lcNumber,
+            DraftLcAmendmentRequest request,
+            IImportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                if (!string.Equals(lcNumber, request.LcNumber, StringComparison.OrdinalIgnoreCase))
+                    return Results.BadRequest(new { error = "Route LC number does not match payload." });
+
+                var result = await service.DraftAmendmentAsync(request, ct);
+                return Results.Created($"/api/v1/import-trade/lcs/{lcNumber}/amendments/{result.AmendmentNumber}", result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.1.1-xlv Authorize LC Amendment
+        importTradeApi.MapPost("/lcs/{lcNumber}/amendments/{amendmentNumber:int}/authorize", async (
+            string lcNumber,
+            int amendmentNumber,
+            AuthorizeLcAmendmentApiRequest request,
+            IImportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var cmd = new AuthorizeLcAmendmentRequest(lcNumber, amendmentNumber, request.CheckerUserId, request.IssuingBankBic);
+                var result = await service.AuthorizeAmendmentAsync(cmd, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.1.3 Import Bill Lodgment
+        importTradeApi.MapPost("/bills/lodge", async (
+            LodgeImportBillRequest request,
+            IImportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.LodgeBillAsync(request, ct);
+                return Results.Created($"/api/v1/import-trade/bills/{result.BillNumber}", result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.1.3-vi UCP 600 5-Banking-Day Discrepancy Refusal (MT734)
+        importTradeApi.MapPost("/bills/{billNumber}/discrepancy-refusal", async (
+            string billNumber,
+            DiscrepancyRefusalApiRequest request,
+            IImportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var cmd = new DiscrepancyRefusalRequest(billNumber, request.Discrepancies, request.RefusalNoticeDateUtc, request.CheckerUserId, request.IssuingBankBic);
+                var result = await service.RefuseDiscrepancyAsync(cmd, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.1.3-viii Accept Clean Bill or Discrepant Bill with Applicant Waiver
+        importTradeApi.MapPost("/bills/{billNumber}/accept", async (
+            string billNumber,
+            AcceptImportBillApiRequest request,
+            IImportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var cmd = new AcceptImportBillRequest(billNumber, request.CheckerUserId, request.ApplicantWaiverReference, request.MarginReleasedAmount);
+                var result = await service.AcceptBillAsync(cmd, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.1.4-iii Retire Import Bill via Direct Customer Debit
+        importTradeApi.MapPost("/bills/{billNumber}/retire-direct", async (
+            string billNumber,
+            RetireImportBillDirectDebitRequest request,
+            IImportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                if (!string.Equals(billNumber, request.BillNumber, StringComparison.OrdinalIgnoreCase))
+                    return Results.BadRequest(new { error = "Route bill number does not match payload." });
+
+                var result = await service.RetireBillDirectDebitAsync(request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.1.4-i / 5.1.5 Retire Import Bill via Post-Import Loan (PAD / LTR / EDF / UPAS)
+        importTradeApi.MapPost("/bills/{billNumber}/retire-by-loan", async (
+            string billNumber,
+            RetireImportBillByLoanRequest request,
+            IImportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                if (!string.Equals(billNumber, request.BillNumber, StringComparison.OrdinalIgnoreCase))
+                    return Results.BadRequest(new { error = "Route bill number does not match payload." });
+
+                var result = await service.RetireBillByLoanAsync(request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.1.9-vi Customs Bill of Entry & CRF Matching
+        importTradeApi.MapPost("/bills/{billNumber}/customs-matching", async (
+            string billNumber,
+            VerifyCustomsBillOfEntryRequest request,
+            IImportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                if (!string.Equals(billNumber, request.BillNumber, StringComparison.OrdinalIgnoreCase))
+                    return Results.BadRequest(new { error = "Route bill number does not match payload." });
+
+                var result = await service.VerifyCustomsBoeAsync(request, ct);
+                return Results.Ok(result);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.1.10 Advance Remittance Against Import
+        importTradeApi.MapPost("/advance-payments", async (
+            RegisterAdvanceImportPaymentRequest request,
+            IImportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.RegisterAdvancePaymentAsync(request, ct);
+                return Results.Created($"/api/v1/import-trade/advance-payments/{result.AdvanceReference}", result);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.1.10 Authorize Advance Payment
+        importTradeApi.MapPost("/advance-payments/{advanceReference}/authorize", async (
+            string advanceReference,
+            AuthorizeAdvancePaymentApiRequest request,
+            IImportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var cmd = new AuthorizeAdvanceImportPaymentRequest(advanceReference, request.CheckerUserId);
+                var result = await service.AuthorizeAdvancePaymentAsync(cmd, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.1.10 Tag Bill of Entry to Advance Payment
+        importTradeApi.MapPost("/advance-payments/{advanceReference}/tag-boe", async (
+            string advanceReference,
+            TagAdvanceBoeApiRequest request,
+            IImportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var cmd = new TagAdvanceBoeRequest(advanceReference, request.BillOfEntryNumber);
+                var result = await service.TagAdvanceBoeAsync(cmd, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.1.11 Inward Documentary Collection (DP / DA)
+        importTradeApi.MapPost("/inward-collections", async (
+            RegisterInwardCollectionRequest request,
+            IImportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.RegisterInwardCollectionAsync(request, ct);
+                return Results.Created($"/api/v1/import-trade/inward-collections/{result.CollectionNumber}", result);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.1.11 Accept Inward Collection (DA)
+        importTradeApi.MapPost("/inward-collections/{collectionNumber}/accept", async (
+            string collectionNumber,
+            AcceptInwardCollectionApiRequest request,
+            IImportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.AcceptInwardCollectionAsync(collectionNumber, request.CheckerUserId, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.1.11 Settle Inward Collection
+        importTradeApi.MapPost("/inward-collections/{collectionNumber}/settle", async (
+            string collectionNumber,
+            SettleInwardCollectionApiRequest request,
+            IImportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.SettleInwardCollectionAsync(collectionNumber, request.PaymentReference, request.SettledByUserId, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.1.1 Dossier Enquiry
+        importTradeApi.MapGet("/lcs/{lcNumber}", async (
+            string lcNumber,
+            IImportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.GetLcDossierAsync(lcNumber, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+        });
+
+        // 5.1.3 Bill Enquiry
+        importTradeApi.MapGet("/bills/{billNumber}", async (
+            string billNumber,
+            IImportTradeFinanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.GetBillAsync(billNumber, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+        });
+
         // --- PRODUCTION HEALTH & PROBE ENDPOINTS ---
         app.MapGet("/health", () => Results.Ok(new
         {
@@ -8821,3 +9198,12 @@ public sealed record RecordWriteOffRecoveryApiRequest(
     string ReferenceNumber,
     string ReceivedByUserId
 );
+
+// Module 5.1 Import Trade Finance API Requests
+public sealed record AuthorizeLcAmendmentApiRequest(string CheckerUserId, string IssuingBankBic = "S7BDBD2X");
+public sealed record DiscrepancyRefusalApiRequest(string Discrepancies, DateTime RefusalNoticeDateUtc, string CheckerUserId, string IssuingBankBic = "S7BDBD2X");
+public sealed record AcceptImportBillApiRequest(string CheckerUserId, string? ApplicantWaiverReference = null, decimal? MarginReleasedAmount = null);
+public sealed record AuthorizeAdvancePaymentApiRequest(string CheckerUserId);
+public sealed record TagAdvanceBoeApiRequest(string BillOfEntryNumber);
+public sealed record AcceptInwardCollectionApiRequest(string CheckerUserId);
+public sealed record SettleInwardCollectionApiRequest(string PaymentReference, string SettledByUserId);
