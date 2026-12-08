@@ -206,6 +206,79 @@ public interface IGeneralLedgerService
         string? checkerUserId = null,
         CancellationToken ct = default);
 
+    Task<FinancialVoucher> PostBankGuaranteeIssuanceAsync(
+        string branchSol,
+        string bgNumber,
+        decimal guaranteeAmountBdt,
+        decimal cashMarginBdt,
+        decimal commissionBdt,
+        decimal vatBdt,
+        CommissionSettlementSource commissionSource,
+        CommissionRealizationMode realizationMode,
+        string? operativeAccountNumber,
+        string? commissionNostroAccountCode,
+        string makerUserId,
+        string? checkerUserId = null,
+        CancellationToken ct = default);
+
+    Task<FinancialVoucher> PostBankGuaranteeAmendmentAsync(
+        string branchSol,
+        string bgNumber,
+        decimal amountDeltaBdt,
+        decimal additionalCommissionBdt,
+        decimal additionalVatBdt,
+        CommissionSettlementSource commissionSource,
+        CommissionRealizationMode realizationMode,
+        string? operativeAccountNumber,
+        string? commissionNostroAccountCode,
+        string makerUserId,
+        string? checkerUserId = null,
+        CancellationToken ct = default);
+
+    Task<FinancialVoucher> PostBankGuaranteeMarginAdjustmentAsync(
+        string branchSol,
+        string bgNumber,
+        GuaranteeMarginActionType actionType,
+        decimal adjustmentAmountBdt,
+        string operativeAccountNumber,
+        string makerUserId,
+        string? checkerUserId = null,
+        CancellationToken ct = default);
+
+    Task<FinancialVoucher> PostBankGuaranteeCommissionAccrualAsync(
+        string branchSol,
+        string bgNumber,
+        int periodNumber,
+        decimal accrualAmountBdt,
+        string officerUserId,
+        string? checkerUserId = null,
+        CancellationToken ct = default);
+
+    Task<FinancialVoucher> PostBankGuaranteeClaimEncashmentAsync(
+        string branchSol,
+        string bgNumber,
+        decimal claimAmountBdt,
+        decimal marginAppropriatedBdt,
+        decimal shortfallBdt,
+        bool convertShortfallToForcedLoan,
+        bool isOverseasBeneficiary,
+        string? operativeAccountNumber,
+        string? nostroAccountCode,
+        string? forcedLoanReference,
+        string supervisorUserId,
+        string? checkerUserId = null,
+        CancellationToken ct = default);
+
+    Task<FinancialVoucher> PostBankGuaranteeCancellationAsync(
+        string branchSol,
+        string bgNumber,
+        decimal remainingLiabilityBdt,
+        decimal remainingCashMarginBdt,
+        string? operativeAccountNumber,
+        string supervisorUserId,
+        string? checkerUserId = null,
+        CancellationToken ct = default);
+
     Task<FinancialVoucher> ReverseVoucherAsync(
         string voucherNumber,
         string reversalMakerUserId,

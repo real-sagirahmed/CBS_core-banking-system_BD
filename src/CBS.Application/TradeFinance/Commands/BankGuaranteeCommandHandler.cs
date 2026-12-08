@@ -135,7 +135,7 @@ public class BankGuaranteeCommandHandler
             bg.ExpiryType.ToString(),
             bg.Status.ToString(),
             bg.MakerUserId,
-            bg.CheckerUserId,
+            bg.CheckerUserId ?? string.Empty,
             bg.MisSectorCode,
             bg.AmendmentReference,
             bg.ClaimLetterReference,

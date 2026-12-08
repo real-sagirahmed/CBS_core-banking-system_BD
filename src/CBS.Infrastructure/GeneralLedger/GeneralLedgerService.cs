@@ -1016,6 +1016,422 @@ public class GeneralLedgerService : IGeneralLedgerService
         return voucher;
     }
 
+    public async Task<FinancialVoucher> PostBankGuaranteeIssuanceAsync(
+        string branchSol,
+        string bgNumber,
+        decimal guaranteeAmountBdt,
+        decimal cashMarginBdt,
+        decimal commissionBdt,
+        decimal vatBdt,
+        CommissionSettlementSource commissionSource,
+        CommissionRealizationMode realizationMode,
+        string? operativeAccountNumber,
+        string? commissionNostroAccountCode,
+        string makerUserId,
+        string? checkerUserId = null,
+        CancellationToken ct = default)
+    {
+        var voucherNumber = GenerateVoucherNumber(branchSol, VoucherType.Transfer);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var effectiveChecker = string.IsNullOrWhiteSpace(checkerUserId) || checkerUserId == makerUserId
+            ? "SYSTEM_GL_AUTOPOST"
+            : checkerUserId;
+
+        var voucher = new FinancialVoucher(voucherNumber, branchSol, VoucherType.Transfer, today, makerUserId);
+
+        // Leg 1: Contingent Contra Recognition (BRPD 5.4.1-i)
+        voucher.AddEntry(
+            StandardGlAccounts.CustomerLiabilityForBankGuarantees,
+            DebitCredit.Debit,
+            Money.Bdt(guaranteeAmountBdt),
+            1.0m,
+            $"BG Contingent Contra Debit (Asset) for {bgNumber}");
+        voucher.AddEntry(
+            StandardGlAccounts.BankLiabilityOnGuaranteesIssued,
+            DebitCredit.Credit,
+            Money.Bdt(guaranteeAmountBdt),
+            1.0m,
+            $"BG Contingent Contra Credit (Liability) for {bgNumber}");
+
+        // Leg 2: Cash Margin Hold (BRPD 5.4.1-xii)
+        if (cashMarginBdt > 0m)
+        {
+            voucher.AddEntry(
+                StandardGlAccounts.CustomerCurrentDeposit,
+                DebitCredit.Debit,
+                Money.Bdt(cashMarginBdt),
+                1.0m,
+                $"BG Cash Margin Hold Debit Operative A/C {operativeAccountNumber ?? "APPLICANT"} for {bgNumber}");
+            voucher.AddEntry(
+                StandardGlAccounts.CustomerCashMarginDeposit,
+                DebitCredit.Credit,
+                Money.Bdt(cashMarginBdt),
+                1.0m,
+                $"BG Cash Margin Liability Credit for {bgNumber}");
+        }
+
+        // Leg 3: Commission + 15% Statutory NBR VAT from Operative CASA or Nostro A/C (BRPD 5.4.1-x, xi)
+        if (commissionBdt > 0m || vatBdt > 0m)
+        {
+            decimal totalFee = commissionBdt + vatBdt;
+            string debitGl = commissionSource == CommissionSettlementSource.NostroAccount
+                ? StandardGlAccounts.NostroForeignCurrencyBalances
+                : StandardGlAccounts.CustomerCurrentDeposit;
+            string sourceDesc = commissionSource == CommissionSettlementSource.NostroAccount
+                ? $"Nostro {commissionNostroAccountCode}"
+                : $"Operative A/C {operativeAccountNumber}";
+
+            voucher.AddEntry(
+                debitGl,
+                DebitCredit.Debit,
+                Money.Bdt(totalFee),
+                1.0m,
+                $"BG Commission & 15% VAT Recovery via {sourceDesc} for {bgNumber}");
+
+            if (commissionBdt > 0m)
+            {
+                string commissionCreditGl = realizationMode == CommissionRealizationMode.OneTimeUpfront
+                    ? StandardGlAccounts.TradeCommissionAndFeeIncome
+                    : StandardGlAccounts.UnearnedGuaranteeCommissionLiability;
+                string commDesc = realizationMode == CommissionRealizationMode.OneTimeUpfront
+                    ? $"BG Commission Income Upfront Realization for {bgNumber}"
+                    : $"BG Deferred Commission Liability ({realizationMode}) for {bgNumber}";
+
+                voucher.AddEntry(commissionCreditGl, DebitCredit.Credit, Money.Bdt(commissionBdt), 1.0m, commDesc);
+            }
+
+            if (vatBdt > 0m)
+            {
+                voucher.AddEntry(
+                    StandardGlAccounts.StatutoryVatPayable,
+                    DebitCredit.Credit,
+                    Money.Bdt(vatBdt),
+                    1.0m,
+                    $"BG Commission 15% Statutory NBR VAT Payable for {bgNumber}");
+            }
+        }
+
+        voucher.AuthorizeAndPost(effectiveChecker);
+        await _voucherRepository.AddAsync(voucher, ct);
+        return voucher;
+    }
+
+    public async Task<FinancialVoucher> PostBankGuaranteeAmendmentAsync(
+        string branchSol,
+        string bgNumber,
+        decimal amountDeltaBdt,
+        decimal additionalCommissionBdt,
+        decimal additionalVatBdt,
+        CommissionSettlementSource commissionSource,
+        CommissionRealizationMode realizationMode,
+        string? operativeAccountNumber,
+        string? commissionNostroAccountCode,
+        string makerUserId,
+        string? checkerUserId = null,
+        CancellationToken ct = default)
+    {
+        var voucherNumber = GenerateVoucherNumber(branchSol, VoucherType.Transfer);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var effectiveChecker = string.IsNullOrWhiteSpace(checkerUserId) || checkerUserId == makerUserId
+            ? "SYSTEM_GL_AUTOPOST"
+            : checkerUserId;
+
+        var voucher = new FinancialVoucher(voucherNumber, branchSol, VoucherType.Transfer, today, makerUserId);
+
+        if (amountDeltaBdt > 0m)
+        {
+            voucher.AddEntry(
+                StandardGlAccounts.CustomerLiabilityForBankGuarantees,
+                DebitCredit.Debit,
+                Money.Bdt(amountDeltaBdt),
+                1.0m,
+                $"BG Amendment Liability Enhancement Contra Debit for {bgNumber}");
+            voucher.AddEntry(
+                StandardGlAccounts.BankLiabilityOnGuaranteesIssued,
+                DebitCredit.Credit,
+                Money.Bdt(amountDeltaBdt),
+                1.0m,
+                $"BG Amendment Liability Enhancement Contra Credit for {bgNumber}");
+        }
+        else if (amountDeltaBdt < 0m)
+        {
+            decimal reduction = Math.Abs(amountDeltaBdt);
+            voucher.AddEntry(
+                StandardGlAccounts.BankLiabilityOnGuaranteesIssued,
+                DebitCredit.Debit,
+                Money.Bdt(reduction),
+                1.0m,
+                $"BG Amendment Value Reduction Contra Debit for {bgNumber}");
+            voucher.AddEntry(
+                StandardGlAccounts.CustomerLiabilityForBankGuarantees,
+                DebitCredit.Credit,
+                Money.Bdt(reduction),
+                1.0m,
+                $"BG Amendment Value Reduction Contra Credit for {bgNumber}");
+        }
+
+        if (additionalCommissionBdt > 0m || additionalVatBdt > 0m)
+        {
+            decimal totalFee = additionalCommissionBdt + additionalVatBdt;
+            string debitGl = commissionSource == CommissionSettlementSource.NostroAccount
+                ? StandardGlAccounts.NostroForeignCurrencyBalances
+                : StandardGlAccounts.CustomerCurrentDeposit;
+
+            voucher.AddEntry(
+                debitGl,
+                DebitCredit.Debit,
+                Money.Bdt(totalFee),
+                1.0m,
+                $"BG Amendment Commission & VAT Debit for {bgNumber}");
+
+            if (additionalCommissionBdt > 0m)
+            {
+                string commissionCreditGl = realizationMode == CommissionRealizationMode.OneTimeUpfront
+                    ? StandardGlAccounts.TradeCommissionAndFeeIncome
+                    : StandardGlAccounts.UnearnedGuaranteeCommissionLiability;
+
+                voucher.AddEntry(
+                    commissionCreditGl,
+                    DebitCredit.Credit,
+                    Money.Bdt(additionalCommissionBdt),
+                    1.0m,
+                    $"BG Amendment Commission Credit for {bgNumber}");
+            }
+
+            if (additionalVatBdt > 0m)
+            {
+                voucher.AddEntry(
+                    StandardGlAccounts.StatutoryVatPayable,
+                    DebitCredit.Credit,
+                    Money.Bdt(additionalVatBdt),
+                    1.0m,
+                    $"BG Amendment 15% VAT Payable for {bgNumber}");
+            }
+        }
+
+        voucher.AuthorizeAndPost(effectiveChecker);
+        await _voucherRepository.AddAsync(voucher, ct);
+        return voucher;
+    }
+
+    public async Task<FinancialVoucher> PostBankGuaranteeMarginAdjustmentAsync(
+        string branchSol,
+        string bgNumber,
+        GuaranteeMarginActionType actionType,
+        decimal adjustmentAmountBdt,
+        string operativeAccountNumber,
+        string makerUserId,
+        string? checkerUserId = null,
+        CancellationToken ct = default)
+    {
+        var voucherNumber = GenerateVoucherNumber(branchSol, VoucherType.Transfer);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var effectiveChecker = string.IsNullOrWhiteSpace(checkerUserId) || checkerUserId == makerUserId
+            ? "SYSTEM_GL_AUTOPOST"
+            : checkerUserId;
+
+        var voucher = new FinancialVoucher(voucherNumber, branchSol, VoucherType.Transfer, today, makerUserId);
+
+        if (actionType == GuaranteeMarginActionType.Increase)
+        {
+            voucher.AddEntry(
+                StandardGlAccounts.CustomerCurrentDeposit,
+                DebitCredit.Debit,
+                Money.Bdt(adjustmentAmountBdt),
+                1.0m,
+                $"BG Cash Margin Top-Up Debit A/C {operativeAccountNumber} for {bgNumber}");
+            voucher.AddEntry(
+                StandardGlAccounts.CustomerCashMarginDeposit,
+                DebitCredit.Credit,
+                Money.Bdt(adjustmentAmountBdt),
+                1.0m,
+                $"BG Cash Margin Top-Up Credit for {bgNumber}");
+        }
+        else
+        {
+            voucher.AddEntry(
+                StandardGlAccounts.CustomerCashMarginDeposit,
+                DebitCredit.Debit,
+                Money.Bdt(adjustmentAmountBdt),
+                1.0m,
+                $"BG Cash Margin Partial Release Debit for {bgNumber}");
+            voucher.AddEntry(
+                StandardGlAccounts.CustomerCurrentDeposit,
+                DebitCredit.Credit,
+                Money.Bdt(adjustmentAmountBdt),
+                1.0m,
+                $"BG Cash Margin Refund Credit A/C {operativeAccountNumber} for {bgNumber}");
+        }
+
+        voucher.AuthorizeAndPost(effectiveChecker);
+        await _voucherRepository.AddAsync(voucher, ct);
+        return voucher;
+    }
+
+    public async Task<FinancialVoucher> PostBankGuaranteeCommissionAccrualAsync(
+        string branchSol,
+        string bgNumber,
+        int periodNumber,
+        decimal accrualAmountBdt,
+        string officerUserId,
+        string? checkerUserId = null,
+        CancellationToken ct = default)
+    {
+        var voucherNumber = GenerateVoucherNumber(branchSol, VoucherType.SystemGenerated);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var effectiveChecker = string.IsNullOrWhiteSpace(checkerUserId) || checkerUserId == officerUserId
+            ? "SYSTEM_GL_AUTOPOST"
+            : checkerUserId;
+
+        var voucher = new FinancialVoucher(voucherNumber, branchSol, VoucherType.SystemGenerated, today, officerUserId);
+
+        voucher.AddEntry(
+            StandardGlAccounts.UnearnedGuaranteeCommissionLiability,
+            DebitCredit.Debit,
+            Money.Bdt(accrualAmountBdt),
+            1.0m,
+            $"BG Deferred Commission Amortization Debit (Period {periodNumber}) for {bgNumber}");
+        voucher.AddEntry(
+            StandardGlAccounts.TradeCommissionAndFeeIncome,
+            DebitCredit.Credit,
+            Money.Bdt(accrualAmountBdt),
+            1.0m,
+            $"BG Commission Income Realization Credit (Period {periodNumber}) for {bgNumber}");
+
+        voucher.AuthorizeAndPost(effectiveChecker);
+        await _voucherRepository.AddAsync(voucher, ct);
+        return voucher;
+    }
+
+    public async Task<FinancialVoucher> PostBankGuaranteeClaimEncashmentAsync(
+        string branchSol,
+        string bgNumber,
+        decimal claimAmountBdt,
+        decimal marginAppropriatedBdt,
+        decimal shortfallBdt,
+        bool convertShortfallToForcedLoan,
+        bool isOverseasBeneficiary,
+        string? operativeAccountNumber,
+        string? nostroAccountCode,
+        string? forcedLoanReference,
+        string supervisorUserId,
+        string? checkerUserId = null,
+        CancellationToken ct = default)
+    {
+        var voucherNumber = GenerateVoucherNumber(branchSol, VoucherType.Transfer);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var effectiveChecker = string.IsNullOrWhiteSpace(checkerUserId) || checkerUserId == supervisorUserId
+            ? "SYSTEM_GL_AUTOPOST"
+            : checkerUserId;
+
+        var voucher = new FinancialVoucher(voucherNumber, branchSol, VoucherType.Transfer, today, supervisorUserId);
+
+        // Leg 1: Extinguish Encashed Contingent Contra
+        voucher.AddEntry(
+            StandardGlAccounts.BankLiabilityOnGuaranteesIssued,
+            DebitCredit.Debit,
+            Money.Bdt(claimAmountBdt),
+            1.0m,
+            $"BG Claim Encashment Contra Extinguishment Debit for {bgNumber}");
+        voucher.AddEntry(
+            StandardGlAccounts.CustomerLiabilityForBankGuarantees,
+            DebitCredit.Credit,
+            Money.Bdt(claimAmountBdt),
+            1.0m,
+            $"BG Claim Encashment Contra Extinguishment Credit for {bgNumber}");
+
+        // Leg 2: Funding & Beneficiary Payout
+        if (marginAppropriatedBdt > 0m)
+        {
+            voucher.AddEntry(
+                StandardGlAccounts.CustomerCashMarginDeposit,
+                DebitCredit.Debit,
+                Money.Bdt(marginAppropriatedBdt),
+                1.0m,
+                $"BG Held Cash Margin Appropriation for Claim on {bgNumber}");
+        }
+
+        if (shortfallBdt > 0m)
+        {
+            string shortfallGl = convertShortfallToForcedLoan
+                ? StandardGlAccounts.CustomerLoansAdvances
+                : StandardGlAccounts.CustomerCurrentDeposit;
+            string shortfallDesc = convertShortfallToForcedLoan
+                ? $"BG Invoked Forced Loan PAD-BG {forcedLoanReference} Debit for {bgNumber}"
+                : $"BG Claim Shortfall Recovery Debit Operative A/C {operativeAccountNumber} for {bgNumber}";
+
+            voucher.AddEntry(shortfallGl, DebitCredit.Debit, Money.Bdt(shortfallBdt), 1.0m, shortfallDesc);
+        }
+
+        string payoutGl = isOverseasBeneficiary
+            ? StandardGlAccounts.NostroForeignCurrencyBalances
+            : StandardGlAccounts.PayOrderPayable;
+        string payoutDesc = isOverseasBeneficiary
+            ? $"BG Claim Overseas Payout via Nostro {nostroAccountCode} for {bgNumber}"
+            : $"BG Claim Pay Order Payable Issuance for {bgNumber}";
+
+        voucher.AddEntry(payoutGl, DebitCredit.Credit, Money.Bdt(claimAmountBdt), 1.0m, payoutDesc);
+
+        voucher.AuthorizeAndPost(effectiveChecker);
+        await _voucherRepository.AddAsync(voucher, ct);
+        return voucher;
+    }
+
+    public async Task<FinancialVoucher> PostBankGuaranteeCancellationAsync(
+        string branchSol,
+        string bgNumber,
+        decimal remainingLiabilityBdt,
+        decimal remainingCashMarginBdt,
+        string? operativeAccountNumber,
+        string supervisorUserId,
+        string? checkerUserId = null,
+        CancellationToken ct = default)
+    {
+        var voucherNumber = GenerateVoucherNumber(branchSol, VoucherType.Transfer);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var effectiveChecker = string.IsNullOrWhiteSpace(checkerUserId) || checkerUserId == supervisorUserId
+            ? "SYSTEM_GL_AUTOPOST"
+            : checkerUserId;
+
+        var voucher = new FinancialVoucher(voucherNumber, branchSol, VoucherType.Transfer, today, supervisorUserId);
+
+        if (remainingLiabilityBdt > 0m)
+        {
+            voucher.AddEntry(
+                StandardGlAccounts.BankLiabilityOnGuaranteesIssued,
+                DebitCredit.Debit,
+                Money.Bdt(remainingLiabilityBdt),
+                1.0m,
+                $"BG Cancellation Contingent Contra Reversal Debit for {bgNumber}");
+            voucher.AddEntry(
+                StandardGlAccounts.CustomerLiabilityForBankGuarantees,
+                DebitCredit.Credit,
+                Money.Bdt(remainingLiabilityBdt),
+                1.0m,
+                $"BG Cancellation Contingent Contra Reversal Credit for {bgNumber}");
+        }
+
+        if (remainingCashMarginBdt > 0m)
+        {
+            voucher.AddEntry(
+                StandardGlAccounts.CustomerCashMarginDeposit,
+                DebitCredit.Debit,
+                Money.Bdt(remainingCashMarginBdt),
+                1.0m,
+                $"BG Cancellation Cash Margin Refund Debit for {bgNumber}");
+            voucher.AddEntry(
+                StandardGlAccounts.CustomerCurrentDeposit,
+                DebitCredit.Credit,
+                Money.Bdt(remainingCashMarginBdt),
+                1.0m,
+                $"BG Cancellation Cash Margin Refund Credit A/C {operativeAccountNumber ?? "APPLICANT"} for {bgNumber}");
+        }
+
+        voucher.AuthorizeAndPost(effectiveChecker);
+        await _voucherRepository.AddAsync(voucher, ct);
+        return voucher;
+    }
+
     public async Task<FinancialVoucher> ReverseVoucherAsync(
         string voucherNumber,
         string reversalMakerUserId,

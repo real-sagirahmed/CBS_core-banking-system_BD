@@ -182,6 +182,9 @@ public class CbsDbContext : DbContext
     public DbSet<CfrcRemittanceTransaction> CfrcRemittanceTransactions => Set<CfrcRemittanceTransaction>();
     public DbSet<CfrcReconciliationBatch> CfrcReconciliationBatches => Set<CfrcReconciliationBatch>();
     public DbSet<CfrcReconciliationItem> CfrcReconciliationItems => Set<CfrcReconciliationItem>();
+    public DbSet<BankGuaranteeAmendmentRecord> BankGuaranteeAmendments => Set<BankGuaranteeAmendmentRecord>();
+    public DbSet<BankGuaranteeCommissionAccrualItem> BankGuaranteeCommissionAccruals => Set<BankGuaranteeCommissionAccrualItem>();
+    public DbSet<BankGuaranteeMarginLedgerEntry> BankGuaranteeMarginEntries => Set<BankGuaranteeMarginLedgerEntry>();
 
     public CbsDbContext(DbContextOptions<CbsDbContext> options) : base(options)
     {
@@ -355,6 +358,9 @@ public class CbsDbContext : DbContext
         modelBuilder.ApplyConfiguration(new CfrcRemittanceConfiguration());
         modelBuilder.ApplyConfiguration(new CfrcReconciliationBatchConfiguration());
         modelBuilder.ApplyConfiguration(new CfrcReconciliationItemConfiguration());
+        modelBuilder.ApplyConfiguration(new BankGuaranteeAmendmentRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new BankGuaranteeCommissionAccrualItemConfiguration());
+        modelBuilder.ApplyConfiguration(new BankGuaranteeMarginLedgerEntryConfiguration());
 
         // Concurrency token and partial index enforcement
         if (Database.IsNpgsql())

@@ -9715,6 +9715,221 @@ public partial class Program
             return result != null ? Results.Ok(result) : Results.NotFound();
         });
 
+        // =========================================================================
+        // MODULE 5.4: ENTERPRISE BANK GUARANTEE & CONTINGENT LIABILITY ENGINE
+        // Bangladesh Bank BRPD Circular No. 12 (13 May 2024), Clauses 5.0 & 5.4.1-i..xiv
+        // =========================================================================
+        var bgEnterpriseApi = app.MapGroup("/api/v1/bank-guarantees")
+            .WithTags("Module 5.4: Enterprise Bank Guarantee Engine (BRPD Circular 12)")
+            .RequireRateLimiting("fixed-window-rate-limit");
+
+        // 1. Create Draft Bank Guarantee (BRPD 5.4.1-i, v, vi, vii, viii, ix, xiv)
+        bgEnterpriseApi.MapPost("/draft", async (
+            CreateBankGuaranteeDraftRequest request,
+            IBankGuaranteeService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.CreateDraftAsync(request, ct);
+                return Results.Created($"/api/v1/bank-guarantees/{result.BgNumber}", result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is InvariantViolationException or ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 2. Perform UNSCR & Local Sanction Screening (BRPD 5.0)
+        bgEnterpriseApi.MapPost("/{bgNumber}/sanction-screening", async (
+            string bgNumber,
+            ScreenBankGuaranteeSanctionRequest request,
+            IBankGuaranteeService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.PerformSanctionScreeningAsync(bgNumber, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is InvariantViolationException or ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 3. Authorize Issuance with Contra GL, Operative/Nostro Commission, & FDR/DPS Auto-Lien (BRPD 5.4.1-i, ix..xiii)
+        bgEnterpriseApi.MapPost("/{bgNumber}/authorize", async (
+            string bgNumber,
+            AuthorizeBankGuaranteeRequest request,
+            IBankGuaranteeService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.AuthorizeIssuanceAsync(bgNumber, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is InvariantViolationException or ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 4. Amend Bank Guarantee with Documentary Modes (BRPD 5.4.1-ii)
+        bgEnterpriseApi.MapPost("/{bgNumber}/amend", async (
+            string bgNumber,
+            EnterpriseAmendBankGuaranteeRequest request,
+            IBankGuaranteeService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.AmendGuaranteeAsync(bgNumber, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is InvariantViolationException or ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5. Increase / Decrease Cash Margin Dynamically (BRPD 5.4.1-xii)
+        bgEnterpriseApi.MapPost("/{bgNumber}/margin/adjust", async (
+            string bgNumber,
+            AdjustBankGuaranteeMarginRequest request,
+            IBankGuaranteeService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.AdjustCashMarginAsync(bgNumber, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is InvariantViolationException or ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 6. Pass Periodic Monthly / Quarterly Commission Accrual Entry (BRPD 5.4.1-xi)
+        bgEnterpriseApi.MapPost("/{bgNumber}/commission/realize-accrual", async (
+            string bgNumber,
+            RealizeBgCommissionAccrualRequest request,
+            IBankGuaranteeService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.RealizeNextCommissionAccrualAsync(bgNumber, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is InvariantViolationException or ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 7. Invoke Beneficiary Claim (BRPD 5.4.1-iv)
+        bgEnterpriseApi.MapPost("/{bgNumber}/invoke-claim", async (
+            string bgNumber,
+            InvokeGuaranteeClaimRequest request,
+            IBankGuaranteeService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.InvokeClaimAsync(bgNumber, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is InvariantViolationException or ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 8. Encash Claim Waterfall (Cash Margin + Operative / Forced Loan PAD-BG) (BRPD 5.4.1-iv)
+        bgEnterpriseApi.MapPost("/{bgNumber}/encash-claim", async (
+            string bgNumber,
+            EncashBankGuaranteeClaimRequest request,
+            IBankGuaranteeService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.EncashClaimAsync(bgNumber, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is InvariantViolationException or ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 9. Cancel Guarantee & Auto-Release Cash Margin / FDR-DPS Lien (BRPD 5.4.1-iii, xii, xiii)
+        bgEnterpriseApi.MapPost("/{bgNumber}/cancel", async (
+            string bgNumber,
+            EnterpriseCancelBankGuaranteeRequest request,
+            IBankGuaranteeService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.CancelGuaranteeAsync(bgNumber, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is InvariantViolationException or ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 10. Query Full Enterprise Bank Guarantee Details
+        bgEnterpriseApi.MapGet("/{bgNumber}", async (
+            string bgNumber,
+            IBankGuaranteeService service,
+            CancellationToken ct) =>
+        {
+            var result = await service.GetByBgNumberAsync(bgNumber, ct);
+            return result is not null ? Results.Ok(result) : Results.NotFound();
+        });
+
         // --- PRODUCTION HEALTH & PROBE ENDPOINTS ---
         app.MapGet("/health", () => Results.Ok(new
         {

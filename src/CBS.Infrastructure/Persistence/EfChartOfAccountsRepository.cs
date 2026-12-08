@@ -50,6 +50,7 @@ public class EfChartOfAccountsRepository : IChartOfAccountsRepository
             new(StandardGlAccounts.CustomerLoansAdvances, "Customer Loans and Advances", AccountCategory.Asset),
             new(StandardGlAccounts.CustomerLiabilityForLettersOfCredit, "Customer Liability for Letters of Credit (Contingent)", AccountCategory.Asset),
             new(StandardGlAccounts.GovernmentRemittanceIncentiveReceivable, "Government 2.5% Remittance Cash Incentive Receivable", AccountCategory.Asset),
+            new(StandardGlAccounts.CustomerLiabilityForBankGuarantees, "Customer Liability for Bank Guarantees (Contingent)", AccountCategory.Asset),
             new(StandardGlAccounts.TreasuryBillsHeldForTrading, "Government Treasury Bills (Held For Trading - HFT)", AccountCategory.Asset),
             new(StandardGlAccounts.TreasuryBondsHeldToMaturity, "Government Treasury Bonds (Held To Maturity - HTM)", AccountCategory.Asset),
             new(StandardGlAccounts.CallMoneyPlacementsWithBanks, "Interbank Call Money Placements (Lending)", AccountCategory.Asset),
@@ -68,7 +69,9 @@ public class EfChartOfAccountsRepository : IChartOfAccountsRepository
             new(StandardGlAccounts.BangladeshBankUnclaimedFunds, "Bangladesh Bank Unclaimed Funds Government Account", AccountCategory.Liability),
             new(StandardGlAccounts.LoanInterestSuspense, "Loan Interest Suspense Liability Account", AccountCategory.Liability),
             new(StandardGlAccounts.CustomerCashMarginDeposit, "Customer Cash Margin on Letters of Credit & Guarantees", AccountCategory.Liability),
+            new(StandardGlAccounts.UnearnedGuaranteeCommissionLiability, "Unearned Bank Guarantee Commission Liability (Deferred)", AccountCategory.Liability),
             new(StandardGlAccounts.BankAcceptanceAndLcLiability, "Bank Acceptance and Letters of Credit Liability (Contingent)", AccountCategory.Liability),
+            new(StandardGlAccounts.BankLiabilityOnGuaranteesIssued, "Bank Liability on Guarantees Issued (Contingent)", AccountCategory.Liability),
             new(StandardGlAccounts.CallMoneyBorrowingsFromBanks, "Interbank Call Money Borrowings", AccountCategory.Liability),
             new(StandardGlAccounts.CashDiscrepancyExcess, "Cash Discrepancy - Teller Excess", AccountCategory.Liability),
 

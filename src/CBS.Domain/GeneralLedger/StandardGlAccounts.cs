@@ -13,6 +13,7 @@ public static class StandardGlAccounts
     public const string CustomerLoansAdvances = "103010000";
     public const string CustomerLiabilityForLettersOfCredit = "103020000";
     public const string GovernmentRemittanceIncentiveReceivable = "103030000";
+    public const string CustomerLiabilityForBankGuarantees = "103040000";
     public const string TreasuryBillsHeldForTrading = "104010000";
     public const string TreasuryBondsHeldToMaturity = "104020000";
     public const string CallMoneyPlacementsWithBanks = "105010000";
@@ -31,7 +32,9 @@ public static class StandardGlAccounts
     public const string BangladeshBankUnclaimedFunds = "203040000";
     public const string LoanInterestSuspense = "203050000";
     public const string CustomerCashMarginDeposit = "203060000";
+    public const string UnearnedGuaranteeCommissionLiability = "203070000";
     public const string BankAcceptanceAndLcLiability = "204010000";
+    public const string BankLiabilityOnGuaranteesIssued = "204020000";
     public const string CallMoneyBorrowingsFromBanks = "205010000";
     public const string CashDiscrepancyExcess = "209010000";
 
