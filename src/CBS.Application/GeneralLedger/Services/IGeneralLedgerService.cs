@@ -193,6 +193,19 @@ public interface IGeneralLedgerService
         string? checkerUserId = null,
         CancellationToken ct = default);
 
+    Task<FinancialVoucher> PostForeignRemittanceSettlementAsync(
+        string branchSol,
+        string referenceNumber,
+        RemittanceDirection direction,
+        RemittanceChannel channel,
+        decimal equivalentBdtAmount,
+        decimal incentiveAmount,
+        string customerAccountNumber,
+        string nostroAccountCode,
+        string makerUserId,
+        string? checkerUserId = null,
+        CancellationToken ct = default);
+
     Task<FinancialVoucher> ReverseVoucherAsync(
         string voucherNumber,
         string reversalMakerUserId,

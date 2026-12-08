@@ -8,6 +8,7 @@ using CBS.Domain.Clearing;
 using CBS.Domain.Corporate;
 using CBS.Domain.Customers;
 using CBS.Domain.Deposits;
+using CBS.Domain.ForeignRemittance;
 using CBS.Domain.GeneralLedger;
 using CBS.Domain.Lending;
 using CBS.Domain.Lending.Continuous;
@@ -178,6 +179,9 @@ public class CbsDbContext : DbContext
     public DbSet<QuardTranche> QuardTranches => Set<QuardTranche>();
     public DbSet<QuardRepaymentScheduleItem> QuardRepaymentSchedules => Set<QuardRepaymentScheduleItem>();
     public DbSet<QuardPartSettlementRecord> QuardPartSettlementRecords => Set<QuardPartSettlementRecord>();
+    public DbSet<CfrcRemittanceTransaction> CfrcRemittanceTransactions => Set<CfrcRemittanceTransaction>();
+    public DbSet<CfrcReconciliationBatch> CfrcReconciliationBatches => Set<CfrcReconciliationBatch>();
+    public DbSet<CfrcReconciliationItem> CfrcReconciliationItems => Set<CfrcReconciliationItem>();
 
     public CbsDbContext(DbContextOptions<CbsDbContext> options) : base(options)
     {
@@ -348,6 +352,9 @@ public class CbsDbContext : DbContext
         modelBuilder.ApplyConfiguration(new QuardTrancheConfiguration());
         modelBuilder.ApplyConfiguration(new QuardRepaymentScheduleItemConfiguration());
         modelBuilder.ApplyConfiguration(new QuardPartSettlementRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new CfrcRemittanceConfiguration());
+        modelBuilder.ApplyConfiguration(new CfrcReconciliationBatchConfiguration());
+        modelBuilder.ApplyConfiguration(new CfrcReconciliationItemConfiguration());
 
         // Concurrency token and partial index enforcement
         if (Database.IsNpgsql())
@@ -563,6 +570,8 @@ public class CbsDbContext : DbContext
             modelBuilder.Entity<ContinuousLoanFacility>().Property<byte[]>("RowVersion").IsConcurrencyToken();
             modelBuilder.Entity<FixedTermLoanFacility>().Property<byte[]>("RowVersion").IsConcurrencyToken();
             modelBuilder.Entity<QuardLoanFacility>().Property<byte[]>("RowVersion").IsConcurrencyToken();
+            modelBuilder.Entity<CfrcRemittanceTransaction>().Property<byte[]>("RowVersion").IsConcurrencyToken();
+            modelBuilder.Entity<CfrcReconciliationBatch>().Property<byte[]>("RowVersion").IsConcurrencyToken();
 
             modelBuilder.Entity<UserSession>()
                 .HasIndex(s => s.UserId)

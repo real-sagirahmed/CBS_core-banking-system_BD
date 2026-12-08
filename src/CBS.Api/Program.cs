@@ -7,6 +7,8 @@ using CBS.Application.Clearing.DTOs;
 using CBS.Application.Crm.DTOs;
 using CBS.Application.Corporate.Commands;
 using CBS.Application.Corporate.DTOs;
+using CBS.Application.ForeignRemittance.DTOs;
+using CBS.Application.ForeignRemittance.Services;
 using CBS.Application.Adc.Commands;
 using CBS.Application.Adc.DTOs;
 using CBS.Application.AiIntelligence.Commands;
@@ -9505,6 +9507,212 @@ public partial class Program
             var date = request?.AsOfDate ?? DateTime.UtcNow;
             var result = await service.EvaluateOverdueExportBillsAsync(date, ct);
             return Results.Ok(result);
+        });
+
+        // =========================================================================
+        // MODULE 5.3: FOREIGN REMITTANCE & CENTRALIZED FOREIGN REMITTANCE CENTRE (CFRC)
+        // Bangladesh Bank BRPD Circular No. 12 (13 May 2024), Clauses 5.3.1 - 5.3.5
+        // =========================================================================
+        var cfrcApi = app.MapGroup("/api/v1/cfrc")
+            .WithTags("Foreign Remittance & CFRC Engine")
+            .RequireRateLimiting("fixed-window-rate-limit");
+
+        // 1. Receive Inward SWIFT MT103 (BRPD 5.3.1-ii)
+        cfrcApi.MapPost("/remittances/inward/swift-mt103", async (
+            ReceiveInwardSwiftMt103Request request,
+            ICfrcRemittanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.ReceiveInwardSwiftMt103Async(request, ct);
+                return Results.Created($"/api/v1/cfrc/remittances/{result.ReferenceNumber}", result);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 2. Receive Inward Exchange House Feed with Tested Key (BRPD 5.3.3)
+        cfrcApi.MapPost("/remittances/inward/exchange-house", async (
+            ReceiveInwardExchangeHouseRequest request,
+            ICfrcRemittanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.ReceiveInwardExchangeHouseAsync(request, ct);
+                return Results.Created($"/api/v1/cfrc/remittances/{result.ReferenceNumber}", result);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 3. Create Outward SWIFT MT103 (BRPD 5.3.1-iii & 5.3.4)
+        cfrcApi.MapPost("/remittances/outward/swift-mt103", async (
+            CreateOutwardSwiftMt103Request request,
+            ICfrcRemittanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.CreateOutwardSwiftMt103Async(request, ct);
+                return Results.Created($"/api/v1/cfrc/remittances/{result.ReferenceNumber}", result);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 4. Issue Foreign Currency Demand Draft (FDD) against LC (BRPD 5.3.1-iv)
+        cfrcApi.MapPost("/remittances/instruments/fdd", async (
+            IssueForeignDemandDraftRequest request,
+            ICfrcRemittanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.IssueForeignDemandDraftAsync(request, ct);
+                return Results.Created($"/api/v1/cfrc/remittances/{result.ReferenceNumber}", result);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5. Issue LCY Pay Order against LC (BRPD 5.3.1-i)
+        cfrcApi.MapPost("/remittances/instruments/lcy-pay-order", async (
+            IssueLcyPayOrderRequest request,
+            ICfrcRemittanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.IssueLcyPayOrderAsync(request, ct);
+                return Results.Created($"/api/v1/cfrc/remittances/{result.ReferenceNumber}", result);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 6. Perform Sanction Screening (BRPD 5.0 UNSCR & Local Sanctions)
+        cfrcApi.MapPost("/remittances/{referenceNumber}/sanction-screening", async (
+            string referenceNumber,
+            PerformSanctionScreeningRequest request,
+            ICfrcRemittanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.PerformSanctionScreeningAsync(referenceNumber, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException)
+            {
+                return Results.NotFound(new { error = $"Remittance '{referenceNumber}' not found." });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 7. Authorize CFRC Remittance (BRPD 5.3.2 HO Maker-Checker SoD)
+        cfrcApi.MapPost("/remittances/{referenceNumber}/authorize", async (
+            string referenceNumber,
+            AuthorizeCfrcRemittanceRequest request,
+            ICfrcRemittanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.AuthorizeCfrcRemittanceAsync(referenceNumber, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException)
+            {
+                return Results.NotFound(new { error = $"Remittance '{referenceNumber}' not found." });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 8. Reject CFRC Remittance (BRPD 5.3.2)
+        cfrcApi.MapPost("/remittances/{referenceNumber}/reject", async (
+            string referenceNumber,
+            RejectCfrcRemittanceRequest request,
+            ICfrcRemittanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.RejectCfrcRemittanceAsync(referenceNumber, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException)
+            {
+                return Results.NotFound(new { error = $"Remittance '{referenceNumber}' not found." });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 9. Get CFRC Remittance by Reference
+        cfrcApi.MapGet("/remittances/{referenceNumber}", async (
+            string referenceNumber,
+            ICfrcRemittanceService service,
+            CancellationToken ct) =>
+        {
+            var result = await service.GetByReferenceAsync(referenceNumber, ct);
+            return result != null ? Results.Ok(result) : Results.NotFound();
+        });
+
+        // 10. Get Pending CFRC Queue
+        cfrcApi.MapGet("/remittances/pending", async (
+            string? branchCode,
+            ICfrcRemittanceService service,
+            CancellationToken ct) =>
+        {
+            var list = await service.GetPendingCfrcQueueAsync(branchCode, ct);
+            return Results.Ok(list);
+        });
+
+        // 11. Execute EOD CFRC Nostro Reconciliation (BRPD 5.3.5)
+        cfrcApi.MapPost("/reconciliation/eod", async (
+            ExecuteCfrcEodReconciliationRequest request,
+            ICfrcRemittanceService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.ExecuteCfrcEodReconciliationAsync(request, ct);
+                return Results.Ok(result);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 12. Get EOD Reconciliation Batch
+        cfrcApi.MapGet("/reconciliation/{batchId:guid}", async (
+            Guid batchId,
+            ICfrcRemittanceService service,
+            CancellationToken ct) =>
+        {
+            var result = await service.GetReconciliationBatchAsync(batchId, ct);
+            return result != null ? Results.Ok(result) : Results.NotFound();
         });
 
         // --- PRODUCTION HEALTH & PROBE ENDPOINTS ---

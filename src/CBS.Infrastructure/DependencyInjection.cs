@@ -189,6 +189,8 @@ public static class DependencyInjection
         services.AddScoped<IFixedTermLoanService, CBS.Application.Lending.Term.Services.FixedTermLoanService>();
         services.AddScoped<CBS.Application.Lending.Quard.IQuardLoanRepository, EfQuardLoanRepository>();
         services.AddScoped<CBS.Application.Lending.Quard.Services.IQuardLoanService, CBS.Application.Lending.Quard.Services.QuardLoanService>();
+        services.AddScoped<CBS.Application.ForeignRemittance.ICfrcRemittanceRepository, EfCfrcRemittanceRepository>();
+        services.AddScoped<CBS.Application.ForeignRemittance.Services.ICfrcRemittanceService, CBS.Application.ForeignRemittance.Services.CfrcRemittanceService>();
         services.AddHttpClient();
 
         return services;

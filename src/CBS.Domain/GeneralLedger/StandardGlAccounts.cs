@@ -12,6 +12,7 @@ public static class StandardGlAccounts
     public const string NostroForeignCurrencyBalances = "102030000";
     public const string CustomerLoansAdvances = "103010000";
     public const string CustomerLiabilityForLettersOfCredit = "103020000";
+    public const string GovernmentRemittanceIncentiveReceivable = "103030000";
     public const string TreasuryBillsHeldForTrading = "104010000";
     public const string TreasuryBondsHeldToMaturity = "104020000";
     public const string CallMoneyPlacementsWithBanks = "105010000";
@@ -23,6 +24,7 @@ public static class StandardGlAccounts
     public const string SpecialNoticeDeposit = "201030000";
     public const string FixedDepositReceipt = "201040000";
     public const string PayOrderPayable = "202010000";
+    public const string ForeignDemandDraftPayable = "202020000";
     public const string StatutorySourceTaxPayable = "203010000";
     public const string StatutoryExciseDutyPayable = "203020000";
     public const string StatutoryVatPayable = "203030000";

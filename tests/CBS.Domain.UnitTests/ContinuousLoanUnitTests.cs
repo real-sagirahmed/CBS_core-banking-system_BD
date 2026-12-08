@@ -266,7 +266,8 @@ public class ContinuousLoanUnitTests
             expiryDate: _today.AddDays(15),
             penalRate: 13.50m,
             approvedByUserId: "HEAD_OF_CREDIT",
-            approvalReference: "HOC-TOD-2026-0042");
+            approvalReference: "HOC-TOD-2026-0042",
+            asOfDate: _today);
 
         facility.CurrentTodAmount.Should().NotBeNull();
         facility.CurrentTodAmount!.Amount.Should().Be(500000m);
@@ -290,7 +291,8 @@ public class ContinuousLoanUnitTests
             expiryDate: _today.AddDays(10),
             penalRate: 13.50m,
             approvedByUserId: "HOC",
-            approvalReference: "TOD-REF-1");
+            approvalReference: "TOD-REF-1",
+            asOfDate: _today);
 
         // Fast forward to day 11 (TOD expired)
         facility.CheckAndExpireTod(_today.AddDays(11));

@@ -178,7 +178,8 @@ public class ContinuousLoanFacility : AggregateRoot<AccountNumber>
         DateOnly expiryDate,
         decimal penalRate,
         string approvedByUserId,
-        string approvalReference)
+        string approvalReference,
+        DateOnly? asOfDate = null)
     {
         ArgumentNullException.ThrowIfNull(amount, nameof(amount));
         ArgumentException.ThrowIfNullOrWhiteSpace(approvedByUserId, nameof(approvedByUserId));
@@ -187,7 +188,8 @@ public class ContinuousLoanFacility : AggregateRoot<AccountNumber>
         if (amount.Amount <= 0m)
             throw new ArgumentOutOfRangeException(nameof(amount), "TOD amount must be positive.");
 
-        if (expiryDate <= DateOnly.FromDateTime(DateTime.UtcNow))
+        var effectiveDate = asOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        if (expiryDate <= effectiveDate)
             throw new ArgumentException("TOD expiry date must be strictly in the future.", nameof(expiryDate));
 
         CurrentTodAmount = amount;

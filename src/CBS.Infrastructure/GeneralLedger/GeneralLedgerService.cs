@@ -898,6 +898,124 @@ public class GeneralLedgerService : IGeneralLedgerService
         return voucher;
     }
 
+    public async Task<FinancialVoucher> PostForeignRemittanceSettlementAsync(
+        string branchSol,
+        string referenceNumber,
+        RemittanceDirection direction,
+        RemittanceChannel channel,
+        decimal equivalentBdtAmount,
+        decimal incentiveAmount,
+        string customerAccountNumber,
+        string nostroAccountCode,
+        string makerUserId,
+        string? checkerUserId = null,
+        CancellationToken ct = default)
+    {
+        var voucherNumber = GenerateVoucherNumber(branchSol, VoucherType.Transfer);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var effectiveChecker = string.IsNullOrWhiteSpace(checkerUserId) || checkerUserId == makerUserId
+            ? "SYSTEM_GL_AUTOPOST"
+            : checkerUserId;
+
+        var voucher = new FinancialVoucher(voucherNumber, branchSol, VoucherType.Transfer, today, makerUserId);
+
+        if (direction == RemittanceDirection.Inward)
+        {
+            // Inward Remittance:
+            // 1. Debit Nostro Mirror Account for Equivalent BDT Amount
+            voucher.AddEntry(
+                StandardGlAccounts.NostroForeignCurrencyBalances,
+                DebitCredit.Debit,
+                Money.Bdt(equivalentBdtAmount),
+                1.0m,
+                $"CFRC Inward Remittance Nostro Mirror Debit Ref {referenceNumber} ({nostroAccountCode})");
+
+            if (incentiveAmount > 0)
+            {
+                // 2. Debit Government Incentive Claim Receivable (FE Circular No. 01)
+                voucher.AddEntry(
+                    StandardGlAccounts.GovernmentRemittanceIncentiveReceivable,
+                    DebitCredit.Debit,
+                    Money.Bdt(incentiveAmount),
+                    1.0m,
+                    $"CFRC Govt 2.50% Incentive Receivable Claim Ref {referenceNumber}");
+
+                // 3. Credit Customer CASA for Total (Principal + Incentive)
+                decimal totalCredit = equivalentBdtAmount + incentiveAmount;
+                voucher.AddEntry(
+                    StandardGlAccounts.CustomerCurrentDeposit,
+                    DebitCredit.Credit,
+                    Money.Bdt(totalCredit),
+                    1.0m,
+                    $"CFRC Inward Remittance Credit to Acc {customerAccountNumber} (Principal + 2.5% Incentive) Ref {referenceNumber}");
+            }
+            else
+            {
+                // Credit Customer CASA for Principal
+                voucher.AddEntry(
+                    StandardGlAccounts.CustomerCurrentDeposit,
+                    DebitCredit.Credit,
+                    Money.Bdt(equivalentBdtAmount),
+                    1.0m,
+                    $"CFRC Inward Remittance Credit to Acc {customerAccountNumber} Ref {referenceNumber}");
+            }
+        }
+        else // Outward Remittance or Trade Payment Instrument
+        {
+            switch (channel)
+            {
+                case RemittanceChannel.ForeignDemandDraft:
+                    voucher.AddEntry(
+                        StandardGlAccounts.CustomerCurrentDeposit,
+                        DebitCredit.Debit,
+                        Money.Bdt(equivalentBdtAmount),
+                        1.0m,
+                        $"FDD Issuance Settlement Debit Acc {customerAccountNumber} Ref {referenceNumber}");
+                    voucher.AddEntry(
+                        StandardGlAccounts.ForeignDemandDraftPayable,
+                        DebitCredit.Credit,
+                        Money.Bdt(equivalentBdtAmount),
+                        1.0m,
+                        $"Foreign Currency Demand Draft Payable Credit Ref {referenceNumber} Drawee {nostroAccountCode}");
+                    break;
+
+                case RemittanceChannel.LcyPayOrderAgainstLc:
+                    voucher.AddEntry(
+                        StandardGlAccounts.CustomerCurrentDeposit,
+                        DebitCredit.Debit,
+                        Money.Bdt(equivalentBdtAmount),
+                        1.0m,
+                        $"LCY Pay Order Issuance against LC Settlement Ref {referenceNumber}");
+                    voucher.AddEntry(
+                        StandardGlAccounts.PayOrderPayable,
+                        DebitCredit.Credit,
+                        Money.Bdt(equivalentBdtAmount),
+                        1.0m,
+                        $"Pay Order Payable Credit Ref {referenceNumber} for Beneficiary {customerAccountNumber}");
+                    break;
+
+                default: // SWIFT MT103 Outward
+                    voucher.AddEntry(
+                        StandardGlAccounts.CustomerCurrentDeposit,
+                        DebitCredit.Debit,
+                        Money.Bdt(equivalentBdtAmount),
+                        1.0m,
+                        $"CFRC Outward Remittance Debit Acc {customerAccountNumber} Ref {referenceNumber}");
+                    voucher.AddEntry(
+                        StandardGlAccounts.NostroForeignCurrencyBalances,
+                        DebitCredit.Credit,
+                        Money.Bdt(equivalentBdtAmount),
+                        1.0m,
+                        $"CFRC Outward Remittance Nostro Funding Credit Ref {referenceNumber} ({nostroAccountCode})");
+                    break;
+            }
+        }
+
+        voucher.AuthorizeAndPost(effectiveChecker);
+        await _voucherRepository.AddAsync(voucher, ct);
+        return voucher;
+    }
+
     public async Task<FinancialVoucher> ReverseVoucherAsync(
         string voucherNumber,
         string reversalMakerUserId,
