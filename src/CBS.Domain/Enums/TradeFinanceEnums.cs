@@ -78,7 +78,10 @@ public enum TbmlAlertType
     RoundFigureHighValueAnomaly = 5,
     DualUseGoodsAnomaly = 6,
     UnscrSanctionHit = 7,
-    TtpVolumeBreach = 8
+    TtpVolumeBreach = 8,
+    ThirdPartyPaymentOrRouteMismatch = 9,
+    VesselMaritimeAnomaly = 10,
+    ExpiredTtpProfile = 11
 }
 
 public enum TbmlSeverity
@@ -95,6 +98,13 @@ public enum TbmlAlertStatus
     UnderInvestigation = 2,
     EscalatedToCamlco = 3,
     ClearedWithJustification = 4
+}
+
+public enum TbmlEscalationLevel
+{
+    Level1Analyst = 1,
+    Level2Compliance = 2,
+    Level3Camlco = 3
 }
 
 // =========================================================================

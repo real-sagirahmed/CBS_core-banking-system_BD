@@ -59,6 +59,23 @@ public class TbmlAlertRecordConfiguration : IEntityTypeConfiguration<TbmlAlertRe
             .HasMaxLength(50)
             .IsRequired();
 
+        builder.Property(a => a.EscalationLevel)
+            .HasConversion<string>()
+            .HasColumnName("escalation_level")
+            .HasMaxLength(30)
+            .IsRequired();
+
+        builder.Property(a => a.InvestigatedByUserId)
+            .HasColumnName("investigated_by_user_id")
+            .HasMaxLength(50);
+
+        builder.Property(a => a.InvestigatedAtUtc)
+            .HasColumnName("investigated_at_utc");
+
+        builder.Property(a => a.InvestigationNotes)
+            .HasColumnName("investigation_notes")
+            .HasMaxLength(500);
+
         builder.Property(a => a.CreatedAtUtc)
             .HasColumnName("created_at_utc")
             .IsRequired();

@@ -30,4 +30,10 @@ public class EfTbmlPriceBenchmarkRepository : ITbmlPriceBenchmarkRepository
     {
         await _dbContext.TbmlPriceBenchmarks.AddAsync(benchmark, cancellationToken);
     }
+
+    public Task UpdateAsync(TbmlPriceBenchmark benchmark, CancellationToken cancellationToken = default)
+    {
+        _dbContext.TbmlPriceBenchmarks.Update(benchmark);
+        return Task.CompletedTask;
+    }
 }

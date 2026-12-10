@@ -26,4 +26,12 @@ public class EfVesselTrackingRepository : IVesselTrackingRepository
             .OrderByDescending(v => v.TrackedAtUtc)
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<VesselTrackingRecord>> GetRecentAsync(int limit = 50, CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.VesselTrackingRecords
+            .OrderByDescending(v => v.TrackedAtUtc)
+            .Take(Math.Clamp(limit, 1, 200))
+            .ToListAsync(cancellationToken);
+    }
 }

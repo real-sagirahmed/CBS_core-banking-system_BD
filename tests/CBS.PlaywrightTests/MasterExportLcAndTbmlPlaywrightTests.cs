@@ -305,4 +305,107 @@ public class MasterExportLcAndTbmlPlaywrightTests : IClassFixture<CbsApiServerFi
         var activeAlertsRes = await api.GetAsync("/api/v1/trade/tbml/alerts/active");
         activeAlertsRes.Status.Should().Be(200);
     }
+
+    [Fact]
+    public async Task Test_TbmlEnhancements_Benchmarks_MaritimeAnomalies_3LevelWorkflow_CustomerRisk()
+    {
+        var api = await _fixture.CreateApiContextAsync();
+        string customerCif = await CreateVerifiedCustomerAsync(api, "Apex Strategic Imports Ltd");
+
+        // 1. Upsert Uniform Price Verification Benchmark (BRPD 5.7.6)
+        var benchmarkReq = new UpsertPriceBenchmarkRequest(
+            HsCode: "8542.31",
+            ItemDescription: "Electronic Integrated Circuits",
+            UnitOfMeasure: "PC",
+            BenchmarkPriceMin: 10.00m,
+            BenchmarkPriceMax: 15.00m,
+            Currency: "USD",
+            TolerancePercentage: 15.00m);
+
+        var benchRes = await api.PostAsync("/api/v1/trade/tbml/benchmarks", new() { DataObject = benchmarkReq });
+        benchRes.Status.Should().Be(200);
+
+        var listBenchRes = await api.GetAsync("/api/v1/trade/tbml/benchmarks");
+        listBenchRes.Status.Should().Be(200);
+        var benchmarks = JsonSerializer.Deserialize<List<PriceBenchmarkDto>>(await listBenchRes.TextAsync(), JsonOptions);
+        benchmarks.Should().Contain(b => b.HsCode == "8542.31" && b.TolerancePercentage == 15.00m);
+
+        // 2. Create TTP with single-shipment limit
+        var ttpReq = new CreateOrUpdateTtpRequest(
+            CustomerCif: customerCif,
+            ApprovedAnnualImportVolume: 1_000_000m,
+            ApprovedAnnualExportVolume: 500_000m,
+            Currency: "USD",
+            PermittedCountriesCsv: "US,DE",
+            PermittedHsPrefixesCsv: "8542",
+            RiskCategory: "Medium",
+            MaxSingleTransactionLimit: 250_000m);
+
+        var ttpRes = await api.PostAsync("/api/v1/trade/tbml/ttp", new() { DataObject = ttpReq });
+        ttpRes.Status.Should().Be(200);
+
+        // 3. Screen transaction triggering Dual-Use HS (8542), Third-Party Country Mismatch, and Maritime AIS Dark Gap
+        var screenReq = new ScreenTbmlRequest(
+            ReferenceNumber: "LC-IMP-2026-5701",
+            CustomerCif: customerCif,
+            Amount: 180_000m,
+            Currency: "USD",
+            DeclaredUnitPrice: 14.00m,
+            HsCode: "8542.31",
+            PortOfLoading: "SINGAPORE",
+            PortOfDischarge: "CHITTAGONG PORT",
+            CounterpartyCountry: "US",
+            VesselName: "MV SHADOW TRADER",
+            VesselImo: "9074729",
+            IsExport: false,
+            CounterpartyName: "Global Chip Brokers LLC",
+            OriginCountry: "SG",
+            FlagCountry: "PA",
+            AisGapHours: 48,
+            HasShipToShipTransfer: true);
+
+        var screenRes = await api.PostAsync("/api/v1/trade/tbml/screen-transaction", new() { DataObject = screenReq });
+        screenRes.Status.Should().Be(200);
+        var report = JsonSerializer.Deserialize<TbmlScreeningReportDto>(await screenRes.TextAsync(), JsonOptions);
+        report.Should().NotBeNull();
+        report!.IsPassed.Should().BeFalse();
+        report.GeneratedAlerts.Should().Contain(a => a.AlertType == nameof(TbmlAlertType.DualUseGoodsAnomaly));
+        report.GeneratedAlerts.Should().Contain(a => a.AlertType == nameof(TbmlAlertType.ThirdPartyPaymentOrRouteMismatch));
+        report.GeneratedAlerts.Should().Contain(a => a.AlertType == nameof(TbmlAlertType.VesselMaritimeAnomaly));
+
+        // 4. Query Vessel Audit Trail (BRPD 5.7.5)
+        var vesselsRes = await api.GetAsync("/api/v1/trade/tbml/vessels?query=9074729");
+        vesselsRes.Status.Should().Be(200);
+        var vessels = JsonSerializer.Deserialize<List<VesselTrackingDto>>(await vesselsRes.TextAsync(), JsonOptions);
+        vessels.Should().Contain(v => v.ImoNumber == "9074729" && v.HasAisDarkGap && v.HasShipToShipTransfer && v.IsValidImoChecksum);
+
+        // 5. Level-2 Investigation -> Clear Alert (BRPD 5.7.3, 5.7.8)
+        var targetAlert = report.GeneratedAlerts.First(a => a.AlertType == nameof(TbmlAlertType.ThirdPartyPaymentOrRouteMismatch));
+        var invRes = await api.PostAsync($"/api/v1/trade/tbml/alerts/{targetAlert.AlertId}/investigate", new()
+        {
+            DataObject = new InvestigateTbmlAlertRequest("ANALYST_02", "Reviewing regional distribution hub invoice.")
+        });
+        invRes.Status.Should().Be(200);
+        var investigated = JsonSerializer.Deserialize<TbmlAlertDto>(await invRes.TextAsync(), JsonOptions);
+        investigated!.Status.Should().Be(nameof(TbmlAlertStatus.UnderInvestigation));
+        investigated.EscalationLevel.Should().Be(nameof(TbmlEscalationLevel.Level2Compliance));
+
+        var clearRes = await api.PostAsync($"/api/v1/trade/tbml/alerts/{targetAlert.AlertId}/clear", new()
+        {
+            DataObject = new ClearTbmlAlertRequest("COMPLIANCE_HEAD01", "Verified Singapore regional fulfillment warehouse documentation.")
+        });
+        clearRes.Status.Should().Be(200);
+        var cleared = JsonSerializer.Deserialize<TbmlAlertDto>(await clearRes.TextAsync(), JsonOptions);
+        cleared!.Status.Should().Be(nameof(TbmlAlertStatus.ClearedWithJustification));
+
+        // 6. Recalculate Quantitative Customer Risk Score (BRPD 5.7.2)
+        var riskRes = await api.PostAsync($"/api/v1/trade/tbml/risk-assessment/{customerCif}/recalculate", new()
+        {
+            DataObject = new RecalculateCustomerRiskRequest(false, true, "COMPLIANCE_HEAD01")
+        });
+        riskRes.Status.Should().Be(200);
+        var risk = JsonSerializer.Deserialize<TradeCustomerRiskAssessmentDto>(await riskRes.TextAsync(), JsonOptions);
+        risk.Should().NotBeNull();
+        risk!.TotalScore.Should().BeGreaterThan(0);
+    }
 }

@@ -7393,6 +7393,110 @@ public partial class Program
             return Results.Ok(result);
         });
 
+        tbmlApi.MapGet("/benchmarks", async (
+            ITbmlPreventionService service,
+            CancellationToken ct) =>
+        {
+            var result = await service.GetPriceBenchmarksAsync(ct);
+            return Results.Ok(result);
+        });
+
+        tbmlApi.MapPost("/benchmarks", async (
+            UpsertPriceBenchmarkRequest request,
+            ITbmlPreventionService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.UpsertPriceBenchmarkAsync(request, ct);
+                return Results.Ok(result);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        tbmlApi.MapGet("/vessels", async (
+            string? query,
+            int? limit,
+            ITbmlPreventionService service,
+            CancellationToken ct) =>
+        {
+            var result = await service.GetVesselAuditTrailAsync(query, limit ?? 50, ct);
+            return Results.Ok(result);
+        });
+
+        tbmlApi.MapPost("/alerts/{alertId:guid}/investigate", async (
+            Guid alertId,
+            InvestigateTbmlAlertRequest request,
+            ITbmlPreventionService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.InvestigateAlertAsync(alertId, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        tbmlApi.MapPost("/alerts/{alertId:guid}/clear", async (
+            Guid alertId,
+            ClearTbmlAlertRequest request,
+            ITbmlPreventionService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.ClearAlertAsync(alertId, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        tbmlApi.MapGet("/alerts", async (
+            string? customerCif,
+            TbmlAlertStatus? status,
+            TbmlSeverity? severity,
+            ITbmlPreventionService service,
+            CancellationToken ct) =>
+        {
+            var result = await service.QueryAlertsAsync(customerCif, status, severity, ct);
+            return Results.Ok(result);
+        });
+
+        tbmlApi.MapPost("/risk-assessment/{customerCif}/recalculate", async (
+            string customerCif,
+            RecalculateCustomerRiskRequest request,
+            ITbmlPreventionService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.CalculateCustomerRiskAsync(customerCif, request, ct);
+                return Results.Ok(result);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
         // --- PHASE 32: CBS TRANSACTION GOVERNANCE, PAM BREAK-GLASS & DAILY EOD PROOFING (BRPD 12/2024 Modules 9, 10 & 11) ---
         var governanceApi = app.MapGroup("/api/v1/governance").WithTags("CBS Governance & Anomaly Detection");
 

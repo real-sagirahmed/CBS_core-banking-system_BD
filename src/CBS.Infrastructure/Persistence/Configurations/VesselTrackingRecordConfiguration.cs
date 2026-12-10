@@ -45,6 +45,39 @@ public class VesselTrackingRecordConfiguration : IEntityTypeConfiguration<Vessel
             .HasColumnName("is_sanctioned_or_blacklisted")
             .IsRequired();
 
+        builder.Property(v => v.ShipmentReference)
+            .HasColumnName("shipment_reference")
+            .HasMaxLength(60);
+
+        builder.Property(v => v.IsValidImoChecksum)
+            .HasColumnName("is_valid_imo_checksum")
+            .IsRequired();
+
+        builder.Property(v => v.HasAisDarkGap)
+            .HasColumnName("has_ais_dark_gap")
+            .IsRequired();
+
+        builder.Property(v => v.AisGapHours)
+            .HasColumnName("ais_gap_hours")
+            .IsRequired();
+
+        builder.Property(v => v.HasShipToShipTransfer)
+            .HasColumnName("has_ship_to_ship_transfer")
+            .IsRequired();
+
+        builder.Property(v => v.ScreeningProvider)
+            .HasColumnName("screening_provider")
+            .HasMaxLength(80)
+            .IsRequired();
+
+        builder.Property(v => v.MaritimeRiskScore)
+            .HasColumnName("maritime_risk_score")
+            .IsRequired();
+
+        builder.Property(v => v.ScreeningNotes)
+            .HasColumnName("screening_notes")
+            .HasMaxLength(500);
+
         builder.Property(v => v.TrackedAtUtc)
             .HasColumnName("tracked_at_utc")
             .IsRequired();

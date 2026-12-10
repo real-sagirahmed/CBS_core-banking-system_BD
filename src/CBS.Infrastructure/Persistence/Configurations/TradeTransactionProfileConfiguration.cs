@@ -69,6 +69,16 @@ public class TradeTransactionProfileConfiguration : IEntityTypeConfiguration<Tra
             .HasMaxLength(50)
             .IsRequired();
 
+        builder.Property(t => t.MaxSingleTransactionLimit)
+            .HasConversion(
+                v => v == null ? null : JsonSerializer.Serialize(v, JsonOptions),
+                v => string.IsNullOrWhiteSpace(v) ? null : JsonSerializer.Deserialize<Money>(v, JsonOptions))
+            .HasColumnName("max_single_transaction_limit_json");
+
+        builder.Property(t => t.CompositeRiskScore)
+            .HasColumnName("composite_risk_score")
+            .IsRequired();
+
         builder.Property(t => t.EffectiveFromDate)
             .HasColumnName("effective_from_date")
             .IsRequired();

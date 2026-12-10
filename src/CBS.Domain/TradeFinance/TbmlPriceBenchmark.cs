@@ -14,6 +14,7 @@ public sealed class TbmlPriceBenchmark : AggregateRoot<Guid>
     public string UnitOfMeasure { get; private set; } = null!;
     public decimal BenchmarkPriceMin { get; private set; }
     public decimal BenchmarkPriceMax { get; private set; }
+    public decimal TolerancePercentage { get; private set; }
     public Currency Currency { get; private set; } = null!;
     public DateOnly EffectiveDate { get; private set; }
     public string SourceReference { get; private set; } = null!;
@@ -31,7 +32,8 @@ public sealed class TbmlPriceBenchmark : AggregateRoot<Guid>
         decimal benchmarkPriceMax,
         Currency currency,
         DateOnly effectiveDate,
-        string sourceReference)
+        string sourceReference,
+        decimal tolerancePercentage = 20.00m)
         : base(id)
     {
         if (string.IsNullOrWhiteSpace(hsCode))
@@ -40,6 +42,9 @@ public sealed class TbmlPriceBenchmark : AggregateRoot<Guid>
         if (benchmarkPriceMin <= 0m || benchmarkPriceMax < benchmarkPriceMin)
             throw new ArgumentException("Invalid benchmark price range.", nameof(benchmarkPriceMin));
 
+        if (tolerancePercentage <= 0m || tolerancePercentage > 100m)
+            throw new ArgumentException("Tolerance percentage must be between 0 and 100.", nameof(tolerancePercentage));
+
         ArgumentNullException.ThrowIfNull(currency, nameof(currency));
 
         HsCode = hsCode.Trim();
@@ -47,6 +52,35 @@ public sealed class TbmlPriceBenchmark : AggregateRoot<Guid>
         UnitOfMeasure = unitOfMeasure.Trim().ToUpperInvariant();
         BenchmarkPriceMin = benchmarkPriceMin;
         BenchmarkPriceMax = benchmarkPriceMax;
+        TolerancePercentage = tolerancePercentage;
+        Currency = currency;
+        EffectiveDate = effectiveDate;
+        SourceReference = sourceReference.Trim();
+    }
+
+    public void UpdateBenchmark(
+        string itemDescription,
+        string unitOfMeasure,
+        decimal benchmarkPriceMin,
+        decimal benchmarkPriceMax,
+        Currency currency,
+        DateOnly effectiveDate,
+        string sourceReference,
+        decimal tolerancePercentage = 20.00m)
+    {
+        if (benchmarkPriceMin <= 0m || benchmarkPriceMax < benchmarkPriceMin)
+            throw new ArgumentException("Invalid benchmark price range.", nameof(benchmarkPriceMin));
+
+        if (tolerancePercentage <= 0m || tolerancePercentage > 100m)
+            throw new ArgumentException("Tolerance percentage must be between 0 and 100.", nameof(tolerancePercentage));
+
+        ArgumentNullException.ThrowIfNull(currency, nameof(currency));
+
+        ItemDescription = itemDescription.Trim();
+        UnitOfMeasure = unitOfMeasure.Trim().ToUpperInvariant();
+        BenchmarkPriceMin = benchmarkPriceMin;
+        BenchmarkPriceMax = benchmarkPriceMax;
+        TolerancePercentage = tolerancePercentage;
         Currency = currency;
         EffectiveDate = effectiveDate;
         SourceReference = sourceReference.Trim();
@@ -68,7 +102,7 @@ public sealed class TbmlPriceBenchmark : AggregateRoot<Guid>
             if (declaredUnitPrice > BenchmarkPriceMax)
             {
                 variancePercentage = Math.Round(((declaredUnitPrice - BenchmarkPriceMax) / BenchmarkPriceMax) * 100m, 2);
-                if (variancePercentage > 20.00m)
+                if (variancePercentage > TolerancePercentage)
                 {
                     alertType = TbmlAlertType.PriceVarianceOverInvoicing;
                     narrative = $"Import unit price ({declaredUnitPrice:N2} {Currency.Code}/{UnitOfMeasure}) exceeds benchmark ceiling ({BenchmarkPriceMax:N2}) by {variancePercentage}%. Suspected capital flight.";
@@ -81,7 +115,7 @@ public sealed class TbmlPriceBenchmark : AggregateRoot<Guid>
             if (declaredUnitPrice < BenchmarkPriceMin)
             {
                 variancePercentage = Math.Round(((BenchmarkPriceMin - declaredUnitPrice) / BenchmarkPriceMin) * -100m, 2);
-                if (variancePercentage < -20.00m)
+                if (variancePercentage < -TolerancePercentage)
                 {
                     alertType = TbmlAlertType.PriceVarianceUnderInvoicing;
                     narrative = $"Export unit price ({declaredUnitPrice:N2} {Currency.Code}/{UnitOfMeasure}) is below benchmark floor ({BenchmarkPriceMin:N2}) by {Math.Abs(variancePercentage)}%. Suspected illicit funds retention.";

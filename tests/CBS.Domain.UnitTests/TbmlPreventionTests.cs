@@ -256,5 +256,114 @@ public class TbmlPreventionTests
         vessel.FlagCountry.Should().Be("BD");
         vessel.IsSanctionedOrBlacklisted.Should().BeFalse();
         vessel.LoggedByUserId.Should().Be("LOGISTICS-OFFICER-01");
+        vessel.IsValidImoChecksum.Should().BeFalse();
+        vessel.MaritimeRiskScore.Should().Be(25);
+    }
+
+    [Fact]
+    public void VesselTrackingRecord_ValidImoAndMaritimeAnomalies_ComputesRiskAndSanctions()
+    {
+        VesselTrackingRecord.ValidateImoNumber("9074729").Should().BeTrue();
+        VesselTrackingRecord.ValidateImoNumber("IMO 9074729").Should().BeTrue();
+        VesselTrackingRecord.ValidateImoNumber("9123456").Should().BeFalse();
+
+        var flaggedVessel = new VesselTrackingRecord(
+            Guid.NewGuid(),
+            "MV OCEAN RUNNER",
+            "9074729",
+            "IR",
+            "BANDAR ABBAS",
+            "CHITTAGONG PORT",
+            isSanctionedOrBlacklisted: false,
+            "OPS_OFFICER01",
+            shipmentReference: "LC-IMP-2026-9901",
+            aisGapHours: 36,
+            hasShipToShipTransfer: true);
+
+        flaggedVessel.IsValidImoChecksum.Should().BeTrue();
+        flaggedVessel.IsSanctionedOrBlacklisted.Should().BeTrue();
+        flaggedVessel.HasAisDarkGap.Should().BeTrue();
+        flaggedVessel.HasShipToShipTransfer.Should().BeTrue();
+        flaggedVessel.MaritimeRiskScore.Should().Be(100);
+        flaggedVessel.ShipmentReference.Should().Be("LC-IMP-2026-9901");
+    }
+
+    [Fact]
+    public void TradeTransactionProfile_UpdateProfile_PreservesYtdVolumes_AndDetectsExpiry()
+    {
+        var ttp = new TradeTransactionProfile(
+            Guid.NewGuid(),
+            new CifNumber("CIF-TRADER-009"),
+            Money.Usd(500_000m),
+            Money.Usd(500_000m),
+            "US,GB",
+            "6109",
+            "Low",
+            new DateOnly(2025, 1, 1),
+            new DateOnly(2025, 12, 31),
+            "COMPLIANCE_HEAD01",
+            Money.Usd(150_000m));
+
+        ttp.RecordTransactionVolume(Money.Usd(120_000m), isExport: false);
+
+        ttp.UpdateProfile(
+            Money.Usd(800_000m),
+            Money.Usd(600_000m),
+            "US,GB,DE",
+            "6109,5201",
+            "Medium",
+            new DateOnly(2025, 1, 1),
+            new DateOnly(2025, 12, 31),
+            "COMPLIANCE_HEAD02",
+            Money.Usd(150_000m));
+
+        ttp.CumulativeYearToDateImportVolume.Amount.Should().Be(120_000m);
+        ttp.ApprovedAnnualImportVolume.Amount.Should().Be(800_000m);
+
+        var anomalies = ttp.EvaluateTransaction(Money.Usd(200_000m), "US", "6109.10", isExport: false);
+        anomalies.Should().Contain(a => a.Contains("expired"));
+        anomalies.Should().Contain(a => a.Contains("per-shipment TTP limit"));
+    }
+
+    [Fact]
+    public void TradeCustomerRiskAssessment_Calculate_AssignsExpectedRiskRating()
+    {
+        var cif = new CifNumber("CIF-RISK-001");
+        var assessment = TradeCustomerRiskAssessment.Calculate(
+            cif,
+            hasHighRiskCountryExposure: true,
+            hasDualUseCommodityExposure: true,
+            ttpUtilizationPercent: 105m,
+            activeAlertCount: 1,
+            escalatedAlertCount: 1,
+            "COMPLIANCE_HEAD01");
+
+        assessment.JurisdictionScore.Should().Be(30);
+        assessment.CommodityScore.Should().Be(25);
+        assessment.VolumeUtilizationScore.Should().Be(20);
+        assessment.AlertHistoryScore.Should().Be(18);
+        assessment.TotalScore.Should().Be(93);
+        assessment.RiskRating.Should().Be(TbmlRiskRating.ExtremeHit);
+    }
+
+    [Fact]
+    public void TbmlAlertRecord_ThreeLevelEscalation_TracksLevel2InvestigationAndLevel3Camlco()
+    {
+        var alert = new TbmlAlertRecord(
+            Guid.NewGuid(),
+            "LC-IMP-2026-9090",
+            new CifNumber("CIF-TRADER-010"),
+            TbmlAlertType.DualUseGoodsAnomaly,
+            TbmlSeverity.High,
+            "Dual-use HS code 8542 detected.");
+
+        alert.EscalationLevel.Should().Be(TbmlEscalationLevel.Level1Analyst);
+        alert.StartInvestigation("ANALYST-01", "Checking end-user certificate.");
+        alert.Status.Should().Be(TbmlAlertStatus.UnderInvestigation);
+        alert.EscalationLevel.Should().Be(TbmlEscalationLevel.Level2Compliance);
+
+        alert.EscalateToCamlco("CAMLCO-01", "BFIU-STR-2026-9090", "Confirmed dual-use evasion.");
+        alert.Status.Should().Be(TbmlAlertStatus.EscalatedToCamlco);
+        alert.EscalationLevel.Should().Be(TbmlEscalationLevel.Level3Camlco);
     }
 }

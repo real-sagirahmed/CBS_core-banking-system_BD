@@ -17,6 +17,8 @@ public sealed class TradeTransactionProfile : AggregateRoot<Guid>
     public string PermittedCountriesCsv { get; private set; } = null!;
     public string PermittedHsPrefixesCsv { get; private set; } = null!;
     public string RiskCategory { get; private set; } = null!;
+    public Money? MaxSingleTransactionLimit { get; private set; }
+    public int CompositeRiskScore { get; private set; }
     public DateOnly EffectiveFromDate { get; private set; }
     public DateOnly ExpiryDate { get; private set; }
     public DateTime LastUpdatedAtUtc { get; private set; }
@@ -36,7 +38,8 @@ public sealed class TradeTransactionProfile : AggregateRoot<Guid>
         string riskCategory,
         DateOnly effectiveFromDate,
         DateOnly expiryDate,
-        string approvedByUserId)
+        string approvedByUserId,
+        Money? maxSingleTransactionLimit = null)
         : base(id)
     {
         ArgumentNullException.ThrowIfNull(customerCif, nameof(customerCif));
@@ -51,15 +54,65 @@ public sealed class TradeTransactionProfile : AggregateRoot<Guid>
         PermittedCountriesCsv = permittedCountriesCsv?.Trim().ToUpperInvariant() ?? string.Empty;
         PermittedHsPrefixesCsv = permittedHsPrefixesCsv?.Trim() ?? string.Empty;
         RiskCategory = string.IsNullOrWhiteSpace(riskCategory) ? "Medium" : riskCategory.Trim();
+        MaxSingleTransactionLimit = maxSingleTransactionLimit;
+        CompositeRiskScore = 0;
         EffectiveFromDate = effectiveFromDate;
         ExpiryDate = expiryDate;
         ApprovedByUserId = approvedByUserId.Trim();
         LastUpdatedAtUtc = DateTime.UtcNow;
     }
 
+    // ARCHITECTURAL INTENT: UpdateProfile preserves CumulativeYearToDateImportVolume & ExportVolume
+    // so revising annual limits or permitted countries never erases year-to-date utilization history (BRPD 5.7.1).
+    public void UpdateProfile(
+        Money approvedAnnualImportVolume,
+        Money approvedAnnualExportVolume,
+        string permittedCountriesCsv,
+        string permittedHsPrefixesCsv,
+        string riskCategory,
+        DateOnly effectiveFromDate,
+        DateOnly expiryDate,
+        string approvedByUserId,
+        Money? maxSingleTransactionLimit = null)
+    {
+        ArgumentNullException.ThrowIfNull(approvedAnnualImportVolume, nameof(approvedAnnualImportVolume));
+        ArgumentNullException.ThrowIfNull(approvedAnnualExportVolume, nameof(approvedAnnualExportVolume));
+
+        ApprovedAnnualImportVolume = approvedAnnualImportVolume;
+        ApprovedAnnualExportVolume = approvedAnnualExportVolume;
+        PermittedCountriesCsv = permittedCountriesCsv?.Trim().ToUpperInvariant() ?? string.Empty;
+        PermittedHsPrefixesCsv = permittedHsPrefixesCsv?.Trim() ?? string.Empty;
+        RiskCategory = string.IsNullOrWhiteSpace(riskCategory) ? "Medium" : riskCategory.Trim();
+        MaxSingleTransactionLimit = maxSingleTransactionLimit;
+        EffectiveFromDate = effectiveFromDate;
+        ExpiryDate = expiryDate;
+        ApprovedByUserId = approvedByUserId.Trim();
+        LastUpdatedAtUtc = DateTime.UtcNow;
+    }
+
+    public void ApplyRiskAssessment(int compositeScore, string riskCategory)
+    {
+        CompositeRiskScore = Math.Clamp(compositeScore, 0, 100);
+        if (!string.IsNullOrWhiteSpace(riskCategory))
+        {
+            RiskCategory = riskCategory.Trim();
+        }
+        LastUpdatedAtUtc = DateTime.UtcNow;
+    }
+
     public List<string> EvaluateTransaction(Money transactionAmount, string counterpartyCountry, string hsCode, bool isExport)
     {
         var anomalies = new List<string>();
+
+        if (DateOnly.FromDateTime(DateTime.UtcNow) > ExpiryDate)
+        {
+            anomalies.Add($"Customer Trade Transaction Profile (TTP) expired on {ExpiryDate:yyyy-MM-dd}; renewal required before trade execution.");
+        }
+
+        if (MaxSingleTransactionLimit is not null && transactionAmount > MaxSingleTransactionLimit)
+        {
+            anomalies.Add($"Single transaction amount ({transactionAmount.Amount:N2} {transactionAmount.Currency}) exceeds approved per-shipment TTP limit ({MaxSingleTransactionLimit.Amount:N2} {MaxSingleTransactionLimit.Currency}).");
+        }
 
         // 1. Annual Volume Check
         var limit = isExport ? ApprovedAnnualExportVolume : ApprovedAnnualImportVolume;

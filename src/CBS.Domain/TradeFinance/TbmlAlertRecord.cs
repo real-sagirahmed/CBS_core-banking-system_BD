@@ -17,7 +17,11 @@ public sealed class TbmlAlertRecord : AggregateRoot<Guid>
     public bool IsEscalatedToCamlco { get; private set; }
     public string? StrSarReference { get; private set; }
     public TbmlAlertStatus Status { get; private set; }
+    public TbmlEscalationLevel EscalationLevel { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
+    public string? InvestigatedByUserId { get; private set; }
+    public DateTime? InvestigatedAtUtc { get; private set; }
+    public string? InvestigationNotes { get; private set; }
     public string? ReviewedByUserId { get; private set; }
     public DateTime? ReviewedAtUtc { get; private set; }
     public string? ReviewRemarks { get; private set; }
@@ -43,12 +47,32 @@ public sealed class TbmlAlertRecord : AggregateRoot<Guid>
         Severity = severity;
         Details = details.Trim();
         Status = TbmlAlertStatus.Active;
+        EscalationLevel = severity == TbmlSeverity.Critical ? TbmlEscalationLevel.Level3Camlco : TbmlEscalationLevel.Level1Analyst;
         CreatedAtUtc = DateTime.UtcNow;
         IsEscalatedToCamlco = severity == TbmlSeverity.Critical;
         if (IsEscalatedToCamlco)
         {
+            Status = TbmlAlertStatus.EscalatedToCamlco;
             StrSarReference = $"BFIU-STR-AUTO-{DateTime.UtcNow:yyyyMMdd}-{Guid.NewGuid():N}"[..28].ToUpperInvariant();
         }
+    }
+
+    public void StartInvestigation(string analystUserId, string investigationNotes)
+    {
+        if (string.IsNullOrWhiteSpace(analystUserId))
+            throw new ArgumentException("Analyst user ID is required.", nameof(analystUserId));
+
+        if (string.IsNullOrWhiteSpace(investigationNotes))
+            throw new ArgumentException("Investigation notes are required.", nameof(investigationNotes));
+
+        if (Status == TbmlAlertStatus.ClearedWithJustification)
+            throw new InvalidOperationException("Cannot investigate an alert that has already been cleared.");
+
+        Status = TbmlAlertStatus.UnderInvestigation;
+        EscalationLevel = TbmlEscalationLevel.Level2Compliance;
+        InvestigatedByUserId = analystUserId.Trim();
+        InvestigatedAtUtc = DateTime.UtcNow;
+        InvestigationNotes = investigationNotes.Trim();
     }
 
     public void EscalateToCamlco(string officerUserId, string strSarRef, string remarks)
@@ -61,6 +85,7 @@ public sealed class TbmlAlertRecord : AggregateRoot<Guid>
 
         IsEscalatedToCamlco = true;
         Status = TbmlAlertStatus.EscalatedToCamlco;
+        EscalationLevel = TbmlEscalationLevel.Level3Camlco;
         StrSarReference = strSarRef.Trim().ToUpperInvariant();
         ReviewedByUserId = officerUserId.Trim();
         ReviewedAtUtc = DateTime.UtcNow;

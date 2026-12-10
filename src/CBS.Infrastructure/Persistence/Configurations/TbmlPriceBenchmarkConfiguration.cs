@@ -42,6 +42,11 @@ public class TbmlPriceBenchmarkConfiguration : IEntityTypeConfiguration<TbmlPric
             .HasPrecision(18, 2)
             .IsRequired();
 
+        builder.Property(b => b.TolerancePercentage)
+            .HasColumnName("tolerance_percentage")
+            .HasPrecision(5, 2)
+            .IsRequired();
+
         builder.Property(b => b.Currency)
             .HasConversion(v => v.Code, v => Currency.FromCode(v))
             .HasColumnName("currency_code")
