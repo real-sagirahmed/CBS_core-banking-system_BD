@@ -101,5 +101,30 @@ public class TreasurySecurityConfiguration : IEntityTypeConfiguration<TreasurySe
                 v => JsonSerializer.Deserialize<Money>(v, JsonOptions)!)
             .HasColumnName("unrealized_mtm_gain_loss_json")
             .IsRequired();
+
+        builder.Property(s => s.IsRedeemed)
+            .HasColumnName("is_redeemed")
+            .IsRequired();
+
+        builder.Property(s => s.RedeemedAtUtc)
+            .HasColumnName("redeemed_at_utc");
+
+        builder.Property(s => s.CumulativeCouponReceived)
+            .HasConversion(
+                v => JsonSerializer.Serialize(v, JsonOptions),
+                v => JsonSerializer.Deserialize<Money>(v, JsonOptions)!)
+            .HasColumnName("cumulative_coupon_received_json")
+            .IsRequired();
+
+        builder.Property(s => s.LastCouponDate)
+            .HasColumnName("last_coupon_date");
+
+        builder.Property(s => s.LastReclassificationReason)
+            .HasColumnName("last_reclassification_reason")
+            .HasMaxLength(300);
+
+        builder.Property(s => s.RegulatoryApprovalRef)
+            .HasColumnName("regulatory_approval_ref")
+            .HasMaxLength(80);
     }
 }

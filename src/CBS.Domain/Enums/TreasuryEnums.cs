@@ -10,7 +10,11 @@ public enum TreasuryDealType
     TermPlacement = 6,
     TermBorrowing = 7,
     TreasuryBillPurchase = 8,
-    TreasuryBondPurchase = 9
+    TreasuryBondPurchase = 9,
+    Repo = 10,
+    ReverseRepo = 11,
+    InterestRateSwap = 12,
+    ForwardRateAgreement = 13
 }
 
 public enum TreasuryDealStatus
@@ -94,4 +98,13 @@ public enum OffMarketRateStatus
     NormalMarketRate = 1,
     OffMarketVarianceAlert = 2,
     AuthorizedWithJustification = 3
+}
+
+public enum DerivativeContractStatus
+{
+    Active = 1,
+    RateFixed = 2,
+    Settled = 3,
+    Matured = 4,
+    Cancelled = 5
 }

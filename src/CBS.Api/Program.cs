@@ -2602,9 +2602,229 @@ public partial class Program
                 deal.SettledAtUtc,
                 deal.BranchCode,
                 deal.SettlementVoucherNumber,
-                deal.SecurityIsin);
+                deal.SecurityIsin,
+                deal.FarValueDate,
+                deal.FarExchangeRate,
+                deal.SwapPoints,
+                deal.FarSecondaryAmount?.Amount,
+                deal.OffMarketRateStatus.ToString(),
+                deal.OffMarketVariancePercent,
+                deal.Mt392CancellationReference);
 
             return Results.Ok(response);
+        });
+
+        treasuryApi.MapPost("/deals/{dealReference}/amend", async (
+            string dealReference,
+            AmendTreasuryDealRequest request,
+            TreasuryCommandHandler handler,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await handler.HandleAmendDealAsync(dealReference, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        treasuryApi.MapPost("/deals/{dealReference}/cancel", async (
+            string dealReference,
+            CancelTreasuryDealRequest request,
+            TreasuryCommandHandler handler,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await handler.HandleCancelDealAsync(dealReference, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        treasuryApi.MapPost("/securities/{securityId}/coupon", async (
+            string securityId,
+            PaySecurityCouponRequest request,
+            TreasuryCommandHandler handler,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await handler.HandlePayCouponAsync(securityId, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        treasuryApi.MapPost("/securities/{securityId}/redeem", async (
+            string securityId,
+            RedeemSecurityRequest request,
+            TreasuryCommandHandler handler,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await handler.HandleRedeemSecurityAsync(securityId, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        treasuryApi.MapPost("/securities/{securityId}/reclassify", async (
+            string securityId,
+            ReclassifySecurityPortfolioRequest request,
+            TreasuryCommandHandler handler,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await handler.HandleReclassifySecurityAsync(securityId, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        treasuryApi.MapPost("/contracts/repo", async (
+            CreateRepoContractRequest request,
+            ITreasuryDerivativeAndSsiService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.CreateRepoContractAsync(request, ct);
+                return Results.Created($"/api/v1/treasury/contracts/{result.ContractReference}", result);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        treasuryApi.MapPost("/contracts/repo/{contractReference}/repurchase", async (
+            string contractReference,
+            SettleRepoRequest request,
+            ITreasuryDerivativeAndSsiService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.SettleRepoRepurchaseAsync(contractReference, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        treasuryApi.MapPost("/contracts/derivative", async (
+            CreateDerivativeContractRequest request,
+            ITreasuryDerivativeAndSsiService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.CreateDerivativeContractAsync(request, ct);
+                return Results.Created($"/api/v1/treasury/contracts/{result.ContractReference}", result);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        treasuryApi.MapPost("/contracts/derivative/{contractReference}/fix-and-settle", async (
+            string contractReference,
+            FixAndSettleDerivativeRequest request,
+            ITreasuryDerivativeAndSsiService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.FixAndSettleDerivativeAsync(contractReference, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        treasuryApi.MapGet("/contracts/{contractReference}", async (
+            string contractReference,
+            ITreasuryDerivativeAndSsiService service,
+            CancellationToken ct) =>
+        {
+            var result = await service.GetContractAsync(contractReference, ct);
+            return result is not null ? Results.Ok(result) : Results.NotFound();
+        });
+
+        treasuryApi.MapPost("/ssi", async (
+            UpsertCounterpartySsiRequest request,
+            ITreasuryDerivativeAndSsiService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.UpsertSsiAsync(request, ct);
+                return Results.Ok(result);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        treasuryApi.MapGet("/ssi/{counterpartyBic}", async (
+            string counterpartyBic,
+            ITreasuryDerivativeAndSsiService service,
+            CancellationToken ct) =>
+        {
+            var result = await service.GetSsisByBicAsync(counterpartyBic, ct);
+            return Results.Ok(result);
         });
 
         // --- Government Securities & MTM Revaluation Endpoints (DOS Circular 05/2014) ---

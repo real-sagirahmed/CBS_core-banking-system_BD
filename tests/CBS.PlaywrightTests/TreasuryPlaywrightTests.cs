@@ -397,4 +397,132 @@ public class TreasuryPlaywrightTests : IClassFixture<CbsApiServerFixture>
         nopResult.UtilizationPercentage.Should().Be(88.00m);
         nopResult.CurrencyBreakdown.Should().HaveCount(3);
     }
+
+    [Fact]
+    public async Task PlaywrightE2E_TreasuryModule6_FxSwap_OffMarket_SecuritiesLifecycle_Repo_Derivatives_Ssi()
+    {
+        var api = await _fixture.CreateApiContextAsync();
+        var uniqueNum = Random.Shared.Next(10000, 99999);
+
+        // 1. FX Swap with Off-Market Rate Alert -> Mid-Office Justification Override -> Cancel (MT392)
+        var dealRef = $"TR-SWAP-{uniqueNum}";
+        var dealDate = DateTime.UtcNow.Date;
+        var swapReq = new CaptureTreasuryDealRequest(
+            DealReference: dealRef,
+            Type: TreasuryDealType.FxSwap,
+            Direction: DealDirection.Buy,
+            CounterpartyBankBic: "SCBLBDDX",
+            CounterpartyName: "Standard Chartered Bank",
+            PrimaryAmount: 500_000m,
+            PrimaryCurrency: "USD",
+            SecondaryAmount: 62_500_000m,
+            SecondaryCurrency: "BDT",
+            ExchangeRate: 125.00m,
+            InterestRate: 0m,
+            DealDate: dealDate,
+            ValueDate: dealDate.AddDays(2),
+            FrontOfficeDealerUserId: $"FO_{uniqueNum}",
+            FarValueDate: dealDate.AddDays(32),
+            FarExchangeRate: 126.10m,
+            BenchmarkMarketRate: 120.00m);
+
+        var capRes = await api.PostAsync("/api/v1/treasury/deals/capture", new() { DataObject = swapReq });
+        capRes.Status.Should().Be(201);
+
+        // Verify without justification -> 400 Bad Request
+        var badVerifyRes = await api.PostAsync("/api/v1/treasury/deals/verify-mid-office", new()
+        {
+            DataObject = new VerifyMidOfficeDealRequest(dealRef, $"MO_{uniqueNum}")
+        });
+        badVerifyRes.Status.Should().Be(400);
+
+        // Verify with justification -> 200 OK
+        var okVerifyRes = await api.PostAsync("/api/v1/treasury/deals/verify-mid-office", new()
+        {
+            DataObject = new VerifyMidOfficeDealRequest(dealRef, $"MO_{uniqueNum}", "Approved corporate forward spread")
+        });
+        okVerifyRes.Status.Should().Be(200);
+
+        var cancelRes = await api.PostAsync($"/api/v1/treasury/deals/{dealRef}/cancel", new()
+        {
+            DataObject = new CancelTreasuryDealRequest($"MO_{uniqueNum}", "Client cancelled FX swap")
+        });
+        cancelRes.Status.Should().Be(200);
+        var cancelledDeal = (await cancelRes.JsonAsync())?.Deserialize<TreasuryDealResponse>(JsonOptions);
+        cancelledDeal!.Status.Should().Be("Cancelled");
+        cancelledDeal.Mt392CancellationReference.Should().StartWith("MT392-");
+
+        // 2. Security Register -> Coupon Payout -> Reclassify -> Redeem at Maturity
+        var secId = $"BD0926M{uniqueNum}";
+        var regSecRes = await api.PostAsync("/api/v1/treasury/securities/register", new()
+        {
+            DataObject = new RegisterTreasurySecurityRequest(
+                secId, "1-Yr Govt Bond", TreasurySecurityType.TreasuryBond5Y, SecurityClassification.Afs,
+                100_000_000m, 100_000_000m, "BDT", 10.0m, 10.0m,
+                dealDate.AddDays(-365), dealDate, "001")
+        });
+        regSecRes.Status.Should().Be(201);
+
+        var couponRes = await api.PostAsync($"/api/v1/treasury/securities/{secId}/coupon", new()
+        {
+            DataObject = new PaySecurityCouponRequest(dealDate, 182, 365, 5.0m, $"BO_{uniqueNum}")
+        });
+        couponRes.Status.Should().Be(200);
+
+        var reclassRes = await api.PostAsync($"/api/v1/treasury/securities/{secId}/reclassify", new()
+        {
+            DataObject = new ReclassifySecurityPortfolioRequest(SecurityClassification.Htm, "BB-DOS-2026-01", "ALCO HTM transfer")
+        });
+        reclassRes.Status.Should().Be(200);
+
+        var redeemRes = await api.PostAsync($"/api/v1/treasury/securities/{secId}/redeem", new()
+        {
+            DataObject = new RedeemSecurityRequest(dealDate, $"BO_{uniqueNum}")
+        });
+        redeemRes.Status.Should().Be(200);
+
+        // 3. Repo & IRS Derivative Contracts + Counterparty SSI
+        var repoRef = $"REPO-{uniqueNum}";
+        var repoRes = await api.PostAsync("/api/v1/treasury/contracts/repo", new()
+        {
+            DataObject = new CreateRepoContractRequest(
+                repoRef, false, "BBHOBDDH", "Bangladesh Bank", 90_000_000m, "BDT", 8.50m,
+                dealDate, dealDate.AddDays(14), secId, 100_000_000m, 5.0m, $"FO_{uniqueNum}")
+        });
+        repoRes.Status.Should().Be(201);
+
+        var repoSettleRes = await api.PostAsync($"/api/v1/treasury/contracts/repo/{repoRef}/repurchase", new()
+        {
+            DataObject = new SettleRepoRequest($"BO_{uniqueNum}")
+        });
+        repoSettleRes.Status.Should().Be(200);
+
+        var irsRef = $"IRS-{uniqueNum}";
+        var irsRes = await api.PostAsync("/api/v1/treasury/contracts/derivative", new()
+        {
+            DataObject = new CreateDerivativeContractRequest(
+                irsRef, TreasuryDealType.InterestRateSwap, DealDirection.Buy, "CITIUSTX", "Citibank N.A.",
+                10_000_000m, "USD", 4.50m, "SOFR", 360, dealDate, dealDate.AddDays(90), $"FO_{uniqueNum}")
+        });
+        irsRes.Status.Should().Be(201);
+
+        var irsFixRes = await api.PostAsync($"/api/v1/treasury/contracts/derivative/{irsRef}/fix-and-settle", new()
+        {
+            DataObject = new FixAndSettleDerivativeRequest(4.00m, 90, $"BO_{uniqueNum}")
+        });
+        irsFixRes.Status.Should().Be(200);
+        var settledIrs = (await irsFixRes.JsonAsync())?.Deserialize<TreasuryDerivativeAndRepoResponse>(JsonOptions);
+        settledIrs!.NetSettlementAmount.Should().Be(12_500.00m);
+
+        var ssiRes = await api.PostAsync("/api/v1/treasury/ssi", new()
+        {
+            DataObject = new UpsertCounterpartySsiRequest("CITIUSTX", "USD", "CITIUS33", "NOSTRO-USD-001", "FEDWIRE-021000089", true, "TREASURY_ADMIN01")
+        });
+        ssiRes.Status.Should().Be(200);
+
+        var getSsiRes = await api.GetAsync("/api/v1/treasury/ssi/CITIUSTX");
+        getSsiRes.Status.Should().Be(200);
+        var ssis = (await getSsiRes.JsonAsync())?.Deserialize<List<CounterpartySsiDto>>(JsonOptions);
+        ssis.Should().Contain(s => s.NostroAccountNumber == "NOSTRO-USD-001");
+    }
 }

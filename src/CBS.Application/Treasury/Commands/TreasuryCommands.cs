@@ -72,7 +72,10 @@ public class TreasuryCommandHandler
             valueDate: req.ValueDate,
             frontOfficeDealerUserId: req.FrontOfficeDealerUserId,
             branchCode: req.BranchCode,
-            securityIsin: req.SecurityIsin);
+            securityIsin: req.SecurityIsin,
+            farValueDate: req.FarValueDate,
+            farExchangeRate: req.FarExchangeRate,
+            benchmarkMarketRate: req.BenchmarkMarketRate);
 
         await _repository.AddDealAsync(deal, ct);
         await _unitOfWork.SaveChangesAsync(ct);
@@ -86,7 +89,7 @@ public class TreasuryCommandHandler
         var deal = await _repository.GetDealByReferenceForUpdateAsync(req.DealReference, ct)
             ?? throw new KeyNotFoundException($"Treasury Deal '{req.DealReference}' not found.");
 
-        deal.VerifyByMidOffice(req.MidOfficeOfficerUserId);
+        deal.VerifyByMidOffice(req.MidOfficeOfficerUserId, req.OffMarketOverrideJustification);
         await _repository.UpdateDealAsync(deal, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
@@ -316,6 +319,103 @@ public class TreasuryCommandHandler
         return Task.FromResult(response);
     }
 
+    public async Task<TreasuryDealResponse> HandleAmendDealAsync(string dealReference, AmendTreasuryDealRequest req, CancellationToken ct = default)
+    {
+        var deal = await _repository.GetDealByReferenceForUpdateAsync(dealReference, ct)
+            ?? throw new KeyNotFoundException($"Treasury Deal '{dealReference}' not found.");
+
+        deal.AmendBeforeSettlement(req.NewExchangeRate, req.NewInterestRate, req.NewValueDate, req.AmendedByUserId);
+        await _repository.UpdateDealAsync(deal, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return MapDealResponse(deal);
+    }
+
+    public async Task<TreasuryDealResponse> HandleCancelDealAsync(string dealReference, CancelTreasuryDealRequest req, CancellationToken ct = default)
+    {
+        var deal = await _repository.GetDealByReferenceForUpdateAsync(dealReference, ct)
+            ?? throw new KeyNotFoundException($"Treasury Deal '{dealReference}' not found.");
+
+        bool wasSettled = deal.Status == TreasuryDealStatus.SettledByBackOffice;
+        deal.CancelDeal(req.CancelledByUserId, req.Reason, req.Mt392Reference);
+
+        if (wasSettled)
+        {
+            await _glService.PostTreasuryDealReversalAsync(
+                deal.BranchCode,
+                deal.DealReference,
+                deal.Type,
+                deal.PrimaryAmount.Amount,
+                deal.PrimaryAmount.Currency.Code,
+                req.CancelledByUserId,
+                ct);
+        }
+
+        await _repository.UpdateDealAsync(deal, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return MapDealResponse(deal);
+    }
+
+    public async Task<SecurityCouponPayoutResponse> HandlePayCouponAsync(string securityId, PaySecurityCouponRequest req, CancellationToken ct = default)
+    {
+        var security = await _repository.GetSecurityByIdForUpdateAsync(securityId, ct)
+            ?? throw new KeyNotFoundException($"Treasury Security '{securityId}' not found.");
+
+        var (gross, ait, net) = security.PayCoupon(req.CouponDate, req.DaysInPeriod, req.DayCountBase, req.AitTaxRatePercent);
+        var voucher = await _glService.PostTreasurySecurityCouponAsync(
+            security.BranchCode,
+            security.SecurityId,
+            net,
+            ait,
+            security.FaceValue.Currency.Code,
+            req.OfficerUserId,
+            ct);
+
+        await _repository.UpdateSecurityAsync(security, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return new SecurityCouponPayoutResponse(
+            security.SecurityId,
+            gross,
+            ait,
+            net,
+            security.CumulativeCouponReceived.Amount,
+            voucher.VoucherNumber);
+    }
+
+    public async Task<TreasurySecurityResponseDto> HandleRedeemSecurityAsync(string securityId, RedeemSecurityRequest req, CancellationToken ct = default)
+    {
+        var security = await _repository.GetSecurityByIdForUpdateAsync(securityId, ct)
+            ?? throw new KeyNotFoundException($"Treasury Security '{securityId}' not found.");
+
+        security.RedeemAtMaturity(req.RedemptionDate);
+        await _glService.PostTreasurySecurityRedemptionAsync(
+            security.BranchCode,
+            security.SecurityId,
+            security.FaceValue.Amount,
+            security.FaceValue.Currency.Code,
+            req.OfficerUserId,
+            ct);
+
+        await _repository.UpdateSecurityAsync(security, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return MapSecurityResponse(security);
+    }
+
+    public async Task<TreasurySecurityResponseDto> HandleReclassifySecurityAsync(string securityId, ReclassifySecurityPortfolioRequest req, CancellationToken ct = default)
+    {
+        var security = await _repository.GetSecurityByIdForUpdateAsync(securityId, ct)
+            ?? throw new KeyNotFoundException($"Treasury Security '{securityId}' not found.");
+
+        security.ReclassifyPortfolio(req.NewClassification, req.RegulatoryApprovalRef, req.Reason);
+        await _repository.UpdateSecurityAsync(security, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return MapSecurityResponse(security);
+    }
+
     private static TreasuryDealResponse MapDealResponse(TreasuryDeal deal) => new(
         deal.DealReference,
         deal.Type.ToString(),
@@ -337,7 +437,14 @@ public class TreasuryCommandHandler
         deal.SettledAtUtc,
         deal.BranchCode,
         deal.SettlementVoucherNumber,
-        deal.SecurityIsin);
+        deal.SecurityIsin,
+        deal.FarValueDate,
+        deal.FarExchangeRate,
+        deal.SwapPoints,
+        deal.FarSecondaryAmount?.Amount,
+        deal.OffMarketRateStatus.ToString(),
+        deal.OffMarketVariancePercent,
+        deal.Mt392CancellationReference);
 
     private static TreasurySecurityResponseDto MapSecurityResponse(TreasurySecurity s) => new(
         s.SecurityId,

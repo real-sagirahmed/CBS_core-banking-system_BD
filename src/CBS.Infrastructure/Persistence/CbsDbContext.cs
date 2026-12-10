@@ -64,6 +64,8 @@ public class CbsDbContext : DbContext
     public DbSet<ProceedsRealizationCertificate> ProceedsRealizationCertificates => Set<ProceedsRealizationCertificate>();
     public DbSet<ExportProceedsDistributionRecord> ExportProceedsDistributions => Set<ExportProceedsDistributionRecord>();
     public DbSet<TreasuryDeal> TreasuryDeals => Set<TreasuryDeal>();
+    public DbSet<TreasuryDerivativeAndRepoContract> TreasuryDerivativeAndRepoContracts => Set<TreasuryDerivativeAndRepoContract>();
+    public DbSet<TreasuryCounterpartySsi> TreasuryCounterpartySsis => Set<TreasuryCounterpartySsi>();
     public DbSet<TreasurySecurity> TreasurySecurities => Set<TreasurySecurity>();
     public DbSet<AuditJournalEntry> AuditJournalEntries => Set<AuditJournalEntry>();
     public DbSet<BfiuRegulatoryReport> BfiuRegulatoryReports => Set<BfiuRegulatoryReport>();
@@ -369,6 +371,8 @@ public class CbsDbContext : DbContext
         modelBuilder.ApplyConfiguration(new BackToBackDocumentReceiptConfiguration());
         modelBuilder.ApplyConfiguration(new BackToBackHistoryEntryConfiguration());
         modelBuilder.ApplyConfiguration(new TradeCommonClauseConfiguration());
+        modelBuilder.ApplyConfiguration(new TreasuryDerivativeAndRepoConfiguration());
+        modelBuilder.ApplyConfiguration(new TreasuryCounterpartySsiConfiguration());
 
         // Concurrency token and partial index enforcement
         if (Database.IsNpgsql())

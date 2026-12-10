@@ -1576,6 +1576,106 @@ public class GeneralLedgerService : IGeneralLedgerService
         return voucher;
     }
 
+    public async Task<FinancialVoucher> PostTreasuryDealReversalAsync(
+        string branchSol,
+        string dealReference,
+        TreasuryDealType dealType,
+        decimal settlementAmount,
+        string currency,
+        string makerUserId,
+        CancellationToken ct = default)
+    {
+        var voucherNumber = GenerateVoucherNumber(branchSol, VoucherType.Transfer);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var voucher = new FinancialVoucher(voucherNumber, branchSol, VoucherType.Transfer, today, makerUserId);
+
+        var money = Money.Bdt(settlementAmount);
+        voucher.AddEntry(StandardGlAccounts.NostroForeignCurrencyBalances, DebitCredit.Debit, money, 1.0m,
+            $"Treasury Deal Reversal ({dealType}) Debit for {dealReference}");
+        voucher.AddEntry(StandardGlAccounts.BangladeshBankSettlement, DebitCredit.Credit, money, 1.0m,
+            $"Treasury Deal Reversal ({dealType}) Credit for {dealReference}");
+
+        voucher.AuthorizeAndPost("SYSTEM_GL_AUTOPOST");
+        await _voucherRepository.AddAsync(voucher, ct);
+        return voucher;
+    }
+
+    public async Task<FinancialVoucher> PostTreasurySecurityCouponAsync(
+        string branchSol,
+        string securityId,
+        decimal netCouponAmount,
+        decimal aitTaxAmount,
+        string currency,
+        string makerUserId,
+        CancellationToken ct = default)
+    {
+        var voucherNumber = GenerateVoucherNumber(branchSol, VoucherType.Transfer);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var voucher = new FinancialVoucher(voucherNumber, branchSol, VoucherType.Transfer, today, makerUserId);
+
+        decimal gross = netCouponAmount + aitTaxAmount;
+        voucher.AddEntry(StandardGlAccounts.BangladeshBankSettlement, DebitCredit.Debit, Money.Bdt(netCouponAmount), 1.0m,
+            $"Treasury Security Net Coupon Receipt for {securityId}");
+        if (aitTaxAmount > 0m)
+        {
+            voucher.AddEntry(StandardGlAccounts.StatutorySourceTaxPayable, DebitCredit.Debit, Money.Bdt(aitTaxAmount), 1.0m,
+                $"Treasury Security Coupon AIT Deducted at Source for {securityId}");
+        }
+        voucher.AddEntry(StandardGlAccounts.LoanInterestIncome, DebitCredit.Credit, Money.Bdt(gross), 1.0m,
+            $"Treasury Security Gross Coupon Income for {securityId}");
+
+        voucher.AuthorizeAndPost("SYSTEM_GL_AUTOPOST");
+        await _voucherRepository.AddAsync(voucher, ct);
+        return voucher;
+    }
+
+    public async Task<FinancialVoucher> PostTreasurySecurityRedemptionAsync(
+        string branchSol,
+        string securityId,
+        decimal faceValueAmount,
+        string currency,
+        string makerUserId,
+        CancellationToken ct = default)
+    {
+        var voucherNumber = GenerateVoucherNumber(branchSol, VoucherType.Transfer);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var voucher = new FinancialVoucher(voucherNumber, branchSol, VoucherType.Transfer, today, makerUserId);
+        var money = Money.Bdt(faceValueAmount);
+
+        voucher.AddEntry(StandardGlAccounts.BangladeshBankSettlement, DebitCredit.Debit, money, 1.0m,
+            $"Treasury Security Maturity Redemption Proceeds for {securityId}");
+        voucher.AddEntry(StandardGlAccounts.TreasuryBondsHeldToMaturity, DebitCredit.Credit, money, 1.0m,
+            $"Treasury Security Principal Derecognition on Maturity for {securityId}");
+
+        voucher.AuthorizeAndPost("SYSTEM_GL_AUTOPOST");
+        await _voucherRepository.AddAsync(voucher, ct);
+        return voucher;
+    }
+
+    public async Task<FinancialVoucher> PostTreasuryRepoOrDerivativeSettlementAsync(
+        string branchSol,
+        string contractReference,
+        TreasuryDealType contractType,
+        decimal settlementAmount,
+        string currency,
+        string makerUserId,
+        CancellationToken ct = default)
+    {
+        var voucherNumber = GenerateVoucherNumber(branchSol, VoucherType.Transfer);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var voucher = new FinancialVoucher(voucherNumber, branchSol, VoucherType.Transfer, today, makerUserId);
+        var money = Money.Bdt(settlementAmount);
+
+        voucher.AddEntry(StandardGlAccounts.CallMoneyPlacementsWithBanks, DebitCredit.Debit, money, 1.0m,
+            $"Treasury {contractType} Settlement Debit for {contractReference}");
+        voucher.AddEntry(StandardGlAccounts.BangladeshBankSettlement, DebitCredit.Credit, money, 1.0m,
+            $"Treasury {contractType} Settlement Credit for {contractReference}");
+
+        voucher.AuthorizeAndPost("SYSTEM_GL_AUTOPOST");
+        await _voucherRepository.AddAsync(voucher, ct);
+        return voucher;
+    }
+
     public async Task<FinancialVoucher> ReverseVoucherAsync(
         string voucherNumber,
         string reversalMakerUserId,

@@ -176,6 +176,41 @@ public interface IGeneralLedgerService
         string? checkerUserId = null,
         CancellationToken ct = default);
 
+    Task<FinancialVoucher> PostTreasuryDealReversalAsync(
+        string branchSol,
+        string dealReference,
+        TreasuryDealType dealType,
+        decimal settlementAmount,
+        string currency,
+        string makerUserId,
+        CancellationToken ct = default);
+
+    Task<FinancialVoucher> PostTreasurySecurityCouponAsync(
+        string branchSol,
+        string securityId,
+        decimal netCouponAmount,
+        decimal aitTaxAmount,
+        string currency,
+        string makerUserId,
+        CancellationToken ct = default);
+
+    Task<FinancialVoucher> PostTreasurySecurityRedemptionAsync(
+        string branchSol,
+        string securityId,
+        decimal faceValueAmount,
+        string currency,
+        string makerUserId,
+        CancellationToken ct = default);
+
+    Task<FinancialVoucher> PostTreasuryRepoOrDerivativeSettlementAsync(
+        string branchSol,
+        string contractReference,
+        TreasuryDealType contractType,
+        decimal settlementAmount,
+        string currency,
+        string makerUserId,
+        CancellationToken ct = default);
+
     Task<FinancialVoucher> PostExportProceedsRealizationAsync(
         string branchSol,
         string billNumber,

@@ -83,6 +83,8 @@ public static class DependencyInjection
         services.AddScoped<IExportTradeFinanceRepository, EfExportTradeFinanceRepository>();
         services.AddScoped<IExportTradeFinanceService, ExportTradeFinanceService>();
         services.AddScoped<ITreasuryRepository, EfTreasuryRepository>();
+        services.AddScoped<ITreasuryDerivativeAndSsiRepository, EfTreasuryDerivativeAndSsiRepository>();
+        services.AddScoped<ITreasuryDerivativeAndSsiService, CBS.Application.Treasury.Services.TreasuryDerivativeAndSsiService>();
         services.AddScoped<ISecurityAuditRepository, EfSecurityAuditRepository>();
         services.AddScoped<IAiKnowledgeRepository, EfAiKnowledgeRepository>();
         services.AddScoped<IAdcRepository, EfAdcRepository>();

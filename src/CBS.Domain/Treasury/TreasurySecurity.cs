@@ -30,6 +30,12 @@ public sealed class TreasurySecurity : AggregateRoot<string>
     public DateTime LastMtmValuationDate { get; private set; }
     public Money UnrealizedMtmGainLoss { get; private set; } = null!;
     public string BranchCode { get; private set; } = "001";
+    public bool IsRedeemed { get; private set; }
+    public DateTime? RedeemedAtUtc { get; private set; }
+    public Money CumulativeCouponReceived { get; private set; } = null!;
+    public DateTime? LastCouponDate { get; private set; }
+    public string? LastReclassificationReason { get; private set; }
+    public string? RegulatoryApprovalRef { get; private set; }
 
     // Parameterless constructor for EF Core ORM materialization
     private TreasurySecurity() : base(string.Empty) { }
@@ -86,6 +92,8 @@ public sealed class TreasurySecurity : AggregateRoot<string>
             MaturityDate = maturityDate.Date,
             LastMtmValuationDate = issueDate.Date,
             UnrealizedMtmGainLoss = zeroGainLoss,
+            CumulativeCouponReceived = new Money(0m, currency),
+            IsRedeemed = false,
             BranchCode = string.IsNullOrWhiteSpace(branchCode) ? "001" : branchCode.Trim()
         };
     }
@@ -117,5 +125,62 @@ public sealed class TreasurySecurity : AggregateRoot<string>
 
         // Differential from previous market valuation
         return newMarketValueAmount - oldMarketValueAmount;
+    }
+
+    public (decimal GrossCoupon, decimal AitTax, decimal NetCoupon) PayCoupon(
+        DateTime couponDate,
+        int daysInPeriod,
+        int dayCountBase = 365,
+        decimal aitTaxRatePercent = 5.0m)
+    {
+        if (IsRedeemed)
+            throw new InvalidOperationException($"Security '{SecurityId}' is already redeemed.");
+        if (daysInPeriod <= 0)
+            throw new ArgumentException("Days in coupon period must be positive.", nameof(daysInPeriod));
+        if (dayCountBase is not (360 or 364 or 365 or 366))
+            throw new ArgumentException("Day count base must be 360, 364, 365, or 366.", nameof(dayCountBase));
+        if (CouponRate <= 0m)
+            throw new InvalidOperationException($"Security '{SecurityId}' has 0% coupon rate (zero-coupon/discount instrument).");
+
+        decimal gross = Math.Round(FaceValue.Amount * (CouponRate / 100m) * (daysInPeriod / (decimal)dayCountBase), 2);
+        decimal ait = Math.Round(gross * (aitTaxRatePercent / 100m), 2);
+        decimal net = gross - ait;
+
+        CumulativeCouponReceived += new Money(net, FaceValue.Currency);
+        LastCouponDate = couponDate.Date;
+
+        return (gross, ait, net);
+    }
+
+    public void RedeemAtMaturity(DateTime redemptionDate)
+    {
+        if (IsRedeemed)
+            throw new InvalidOperationException($"Security '{SecurityId}' is already redeemed.");
+        if (redemptionDate.Date < MaturityDate.Date)
+            throw new InvalidOperationException($"Security '{SecurityId}' cannot be redeemed before maturity date ({MaturityDate:yyyy-MM-dd}).");
+
+        IsRedeemed = true;
+        RedeemedAtUtc = DateTime.UtcNow;
+        MarketValue = new Money(FaceValue.Amount, FaceValue.Currency);
+        CleanPrice = 100.0000m;
+    }
+
+    public void ReclassifyPortfolio(
+        SecurityClassification newClassification,
+        string regulatoryApprovalRef,
+        string reason)
+    {
+        if (IsRedeemed)
+            throw new InvalidOperationException("Cannot reclassify a redeemed security.");
+        if (Classification == newClassification)
+            throw new InvalidOperationException($"Security '{SecurityId}' is already classified as {newClassification}.");
+        if (string.IsNullOrWhiteSpace(regulatoryApprovalRef))
+            throw new ArgumentException("Regulatory / ALCO approval reference is required for portfolio restructuring.", nameof(regulatoryApprovalRef));
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new ArgumentException("Reclassification reason is required.", nameof(reason));
+
+        Classification = newClassification;
+        RegulatoryApprovalRef = regulatoryApprovalRef.Trim().ToUpperInvariant();
+        LastReclassificationReason = reason.Trim();
     }
 }

@@ -338,4 +338,123 @@ public class TreasuryTests
         breachResult.HasNopLimitBreach.Should().BeTrue();
         breachResult.UtilizationPercentage.Should().Be(110.00m);
     }
+
+    [Fact]
+    public void TreasuryDeal_FxSwap_AndOffMarketRate_EnforcesMidOfficeOverride()
+    {
+        var dealDate = new DateTime(2026, 5, 10);
+        var nearDate = new DateTime(2026, 5, 12);
+        var farDate = new DateTime(2026, 6, 12);
+
+        // ExchangeRate 125.00 vs Benchmark 120.00 -> +4.17% variance (> 2.00% threshold) -> OffMarketVarianceAlert
+        var deal = TreasuryDeal.CaptureByFrontOffice(
+            "TR-SWAP-2026-001",
+            TreasuryDealType.FxSwap,
+            DealDirection.Buy,
+            "SCBLBDDX",
+            "Standard Chartered Bank",
+            new Money(1_000_000m, Currency.USD),
+            new Money(125_000_000m, Currency.BDT),
+            exchangeRate: 125.00m,
+            interestRate: 0m,
+            dealDate: dealDate,
+            valueDate: nearDate,
+            frontOfficeDealerUserId: "DEALER_01",
+            farValueDate: farDate,
+            farExchangeRate: 126.25m,
+            benchmarkMarketRate: 120.00m);
+
+        deal.FarValueDate.Should().Be(farDate);
+        deal.SwapPoints.Should().Be(1.25m);
+        deal.FarSecondaryAmount!.Amount.Should().Be(126_250_000m);
+        deal.OffMarketRateStatus.Should().Be(OffMarketRateStatus.OffMarketVarianceAlert);
+
+        var actWithoutJustification = () => deal.VerifyByMidOffice("MID_01");
+        actWithoutJustification.Should().Throw<InvalidOperationException>()
+            .WithMessage("*Off-Market Rate Variance Alert*");
+
+        deal.VerifyByMidOffice("MID_01", "Approved forward-hedged corporate client spread.");
+        deal.OffMarketRateStatus.Should().Be(OffMarketRateStatus.AuthorizedWithJustification);
+
+        deal.CancelDeal("MID_01", "Client cancelled underlying FX order");
+        deal.Status.Should().Be(TreasuryDealStatus.Cancelled);
+        deal.Mt392CancellationReference.Should().StartWith("MT392-");
+    }
+
+    [Fact]
+    public void TreasurySecurity_Coupon_Reclassification_AndRedemption_Lifecycle()
+    {
+        var issueDate = new DateTime(2025, 1, 1);
+        var maturityDate = new DateTime(2026, 1, 1);
+
+        var bond = TreasurySecurity.Create(
+            "BD0925011001",
+            "1-Year Bangladesh Govt Bond",
+            TreasurySecurityType.TreasuryBond5Y,
+            SecurityClassification.Afs,
+            new Money(100_000_000m, Currency.BDT),
+            new Money(100_000_000m, Currency.BDT),
+            couponRate: 10.00m,
+            purchaseYield: 10.00m,
+            issueDate: issueDate,
+            maturityDate: maturityDate);
+
+        var (gross, ait, net) = bond.PayCoupon(new DateTime(2025, 7, 1), daysInPeriod: 182, dayCountBase: 365, aitTaxRatePercent: 5.0m);
+        gross.Should().Be(Math.Round(100_000_000m * 0.10m * (182m / 365m), 2));
+        ait.Should().Be(Math.Round(gross * 0.05m, 2));
+        net.Should().Be(gross - ait);
+        bond.CumulativeCouponReceived.Amount.Should().Be(net);
+
+        bond.ReclassifyPortfolio(SecurityClassification.Htm, "BB-DOS-2025-44", "ALCO approved hold-to-maturity restructuring.");
+        bond.Classification.Should().Be(SecurityClassification.Htm);
+
+        bond.RedeemAtMaturity(maturityDate);
+        bond.IsRedeemed.Should().BeTrue();
+        bond.CleanPrice.Should().Be(100.0000m);
+    }
+
+    [Fact]
+    public void TreasuryDerivativeAndRepoContract_RepoAndIrsDifferential_ComputesAccurateAmounts()
+    {
+        var start = new DateTime(2026, 6, 1);
+        var repoMaturity = new DateTime(2026, 6, 15); // 14 days
+
+        var repo = TreasuryDerivativeAndRepoContract.CreateRepo(
+            "REPO-2026-001",
+            isReverseRepo: false,
+            "BBHOBDDH",
+            "Bangladesh Bank",
+            new Money(90_000_000m, Currency.BDT),
+            repoRate: 8.50m,
+            startDate: start,
+            repurchaseDate: repoMaturity,
+            collateralIsin: "BD0926011019",
+            collateralFaceValue: 100_000_000m,
+            haircutPercentage: 5.0m,
+            createdByUserId: "DEALER_01");
+
+        decimal expectedInterest = Math.Round(90_000_000m * 0.085m * (14m / 365m), 2);
+        repo.RepurchaseAmount!.Amount.Should().Be(90_000_000m + expectedInterest);
+        repo.SettleRepurchase("BO_01");
+        repo.Status.Should().Be(DerivativeContractStatus.Settled);
+
+        var irs = TreasuryDerivativeAndRepoContract.CreateDerivative(
+            "IRS-2026-001",
+            TreasuryDealType.InterestRateSwap,
+            DealDirection.Buy,
+            "CITIUSTX",
+            "Citibank N.A.",
+            new Money(10_000_000m, Currency.USD),
+            fixedRate: 4.50m,
+            floatingBenchmark: "SOFR",
+            dayCountBase: 360,
+            startDate: start,
+            maturityDate: start.AddDays(90),
+            createdByUserId: "DEALER_01");
+
+        irs.FixRateAndSettleDifferential(fixingRate: 4.00m, periodDays: 90, settledByUserId: "BO_01");
+        // 10,000,000 * 0.50% * (90/360) = 12,500.00 USD
+        irs.NetSettlementAmount!.Amount.Should().Be(12_500.00m);
+        irs.SettlementDirection.Should().Be("FIXED_PAYER_PAYS");
+    }
 }
