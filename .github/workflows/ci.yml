@@ -269,4 +269,7 @@ jobs:
             sleep 6
           done
           echo ">>> ERROR: CBS Deployment verification failed. /health/ready did not return HTTP 200 within timeout."
+          echo "Last /health/ready response:"
+          curl -s -L http://cbsbd.runasp.net/health/ready || true
+          echo ""
           exit 1

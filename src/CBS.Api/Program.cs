@@ -10729,8 +10729,24 @@ public partial class Program
 
         app.MapGet("/health/live", () => Results.Ok(new { status = "Live", timestampUtc = DateTime.UtcNow })).AllowAnonymous();
 
+        string? dbInitError = null;
+        try
+        {
+            app.Services.InitializeCbsDatabase();
+        }
+        catch (Exception ex)
+        {
+            dbInitError = ex.ToString();
+            app.Logger.LogCritical(ex, "Database initialization failed during startup.");
+        }
+
         app.MapGet("/health/ready", async (CbsDbContext dbContext, CancellationToken ct) =>
         {
+            if (dbInitError is not null)
+            {
+                return Results.Json(new { status = "Degraded", stage = "InitializeCbsDatabase", error = dbInitError, timestampUtc = DateTime.UtcNow }, statusCode: 503);
+            }
+
             try
             {
                 var canConnect = await dbContext.Database.CanConnectAsync(ct);
@@ -10745,8 +10761,6 @@ public partial class Program
                 return Results.Json(new { status = "Degraded", error = ex.Message, timestampUtc = DateTime.UtcNow }, statusCode: 503);
             }
         }).AllowAnonymous();
-
-        app.Services.InitializeCbsDatabase();
 
         return app;
     }
