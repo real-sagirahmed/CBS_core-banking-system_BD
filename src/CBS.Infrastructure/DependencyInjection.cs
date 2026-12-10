@@ -202,7 +202,18 @@ public static class DependencyInjection
     {
         using var scope = serviceProvider.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<CbsDbContext>();
-        dbContext.Database.EnsureCreated();
+
+        // ARCHITECTURAL INTENT: PostgreSQL production databases use EF Core Migrations
+        // to preserve existing data across schema updates. In-Memory SQLite test instances
+        // continue using EnsureCreated() for fast isolated execution.
+        if (dbContext.Database.IsNpgsql())
+        {
+            dbContext.Database.Migrate();
+        }
+        else
+        {
+            dbContext.Database.EnsureCreated();
+        }
 
         var coaRepo = scope.ServiceProvider.GetRequiredService<IChartOfAccountsRepository>();
         coaRepo.SeedDefaultAccountsAsync().GetAwaiter().GetResult();
