@@ -431,6 +431,126 @@ namespace CBS.Infrastructure.Persistence.Migrations
                     b.ToTable("statutory_certificate_issuances", (string)null);
                 });
 
+            modelBuilder.Entity("CBS.Domain.Adc.AdcChannelConfig", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("ConfigId");
+
+                    b.Property<decimal>("ChannelFxRateToBdt")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<int>("ChannelType")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("DailyTransactionLimit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("DailyVelocityCountLimit")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("FeeFlat")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("FeeRateBps")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ForeignCurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("PaymentMethodCode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("ProductCode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<bool>("RequiresMfa")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("SettlementGlAccountCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<decimal>("SingleTransactionLimit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChannelType", "ProductCode")
+                        .IsUnique();
+
+                    b.ToTable("AdcChannelConfigs", (string)null);
+                });
+
+            modelBuilder.Entity("CBS.Domain.Adc.AdcMfaChallenge", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("ChallengeId");
+
+                    b.Property<int>("ChannelType")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("CifNumber")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int>("DeliveryChannel")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("FailedAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsLocked")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsVerified")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("IssuedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("MaskedDestination")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<int>("MaxAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("OtpHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("AdcMfaChallenges", (string)null);
+                });
+
             modelBuilder.Entity("CBS.Domain.Adc.AdcReconciliationBatch", b =>
                 {
                     b.Property<string>("Id")
@@ -522,6 +642,47 @@ namespace CBS.Infrastructure.Persistence.Migrations
                     b.ToTable("adc_reconciliation_batches", (string)null);
                 });
 
+            modelBuilder.Entity("CBS.Domain.Adc.AdcSecuritySession", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("SessionId");
+
+                    b.Property<int>("ChannelType")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("CifNumber")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int>("FailedLoginCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("InactivityTimeoutMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("LastActivityAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("MaxFailedLogins")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("StartedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("TerminatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("AdcSecuritySessions", (string)null);
+                });
+
             modelBuilder.Entity("CBS.Domain.Adc.AdcTransaction", b =>
                 {
                     b.Property<string>("Id")
@@ -608,6 +769,107 @@ namespace CBS.Infrastructure.Persistence.Migrations
                     b.ToTable("adc_transactions", (string)null);
                 });
 
+            modelBuilder.Entity("CBS.Domain.Adc.AgentOutlet", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("AgentId");
+
+                    b.Property<string>("AgentName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<int>("CommissionRateBps")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("CurrentFloatBalance")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("DailyCashInLimit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("DailyCashInUsed")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("DailyCashOutLimit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("DailyCashOutUsed")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("District")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("FloatAccountNumber")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateOnly>("LastLimitResetDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("MaxFloatCap")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("MotherBranchCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("NidNumber")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("OutletCode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<bool>("RequireBiometricOrOtp")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal>("SingleTransactionLimit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SuspensionReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<decimal>("TotalAccruedCommission")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("TradeLicenseNo")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OutletCode")
+                        .IsUnique();
+
+                    b.ToTable("AgentOutlets", (string)null);
+                });
+
             modelBuilder.Entity("CBS.Domain.Adc.AtmTerminal", b =>
                 {
                     b.Property<string>("Id")
@@ -654,6 +916,209 @@ namespace CBS.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("atm_terminals", (string)null);
+                });
+
+            modelBuilder.Entity("CBS.Domain.Adc.CallCenterServiceTicket", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("TicketId");
+
+                    b.Property<string>("AccountNumber")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("AssignedAgentId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Category")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("CifNumber")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("RelatedRrn")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("ResolutionNotes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("ResolvedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CifNumber");
+
+                    b.ToTable("CallCenterServiceTickets", (string)null);
+                });
+
+            modelBuilder.Entity("CBS.Domain.Adc.CardCmsProfile", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("CardId");
+
+                    b.Property<string>("AccountNumber")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("BlockReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int>("CardNetwork")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("CardToken")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("CardholderName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<string>("CifNumber")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("CmsSyncStatus")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("DailyAtmLimit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("DailyPosLimit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<bool>("EcommerceEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ExpiryMonthYear")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<bool>("InternationalEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("LastCmsSyncReference")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<DateTime?>("LastCmsSyncedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("MaskedPan")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CardToken");
+
+                    b.HasIndex("CifNumber");
+
+                    b.ToTable("CardCmsProfiles", (string)null);
+                });
+
+            modelBuilder.Entity("CBS.Domain.Adc.MfsWalletLink", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("LinkId");
+
+                    b.Property<string>("AccountNumber")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("CifNumber")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("DailyTransferLimit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("DailyTransferUsed")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsVerified")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateOnly>("LastResetDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("MaskedWalletIdentifier")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<decimal>("MonthlyTransferLimit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("MonthlyTransferUsed")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("Provider")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("WalletIdentifier")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CifNumber");
+
+                    b.ToTable("MfsWalletLinks", (string)null);
                 });
 
             modelBuilder.Entity("CBS.Domain.AiIntelligence.AiAdvisoryQuery", b =>
@@ -14122,6 +14587,65 @@ namespace CBS.Infrastructure.Persistence.Migrations
                     b.ToTable("statutory_reserve_assessments", (string)null);
                 });
 
+            modelBuilder.Entity("CBS.Domain.Treasury.TreasuryCounterpartySsi", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("ssi_id");
+
+                    b.Property<string>("ApprovedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("approved_by_user_id");
+
+                    b.Property<string>("CorrespondentBic")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("correspondent_bic");
+
+                    b.Property<string>("CounterpartyBankBic")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("counterparty_bank_bic");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("currency");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_default");
+
+                    b.Property<string>("NostroAccountNumber")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("nostro_account_number");
+
+                    b.Property<string>("RoutingInfo")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("routing_info");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("treasury_counterparty_ssis", (string)null);
+                });
+
             modelBuilder.Entity("CBS.Domain.Treasury.TreasuryDeal", b =>
                 {
                     b.Property<string>("Id")
@@ -14134,11 +14658,30 @@ namespace CBS.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("back_office_settlement_user_id");
 
+                    b.Property<decimal?>("BenchmarkMarketRate")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("benchmark_market_rate");
+
                     b.Property<string>("BranchCode")
                         .IsRequired()
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)")
                         .HasColumnName("branch_code");
+
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("cancellation_reason");
+
+                    b.Property<DateTime?>("CancelledAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at_utc");
+
+                    b.Property<string>("CancelledByUserId")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("cancelled_by_user_id");
 
                     b.Property<string>("CounterpartyBankBic")
                         .IsRequired()
@@ -14167,6 +14710,19 @@ namespace CBS.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,6)")
                         .HasColumnName("exchange_rate");
 
+                    b.Property<decimal?>("FarExchangeRate")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("far_exchange_rate");
+
+                    b.Property<string>("FarSecondaryAmount")
+                        .HasColumnType("text")
+                        .HasColumnName("far_secondary_amount_json");
+
+                    b.Property<DateTime?>("FarValueDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("far_value_date");
+
                     b.Property<string>("FrontOfficeDealerUserId")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -14186,6 +14742,27 @@ namespace CBS.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("MidOfficeVerifiedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("mid_office_verified_at_utc");
+
+                    b.Property<string>("Mt392CancellationReference")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("mt392_cancellation_reference");
+
+                    b.Property<string>("OffMarketOverrideJustification")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("off_market_override_justification");
+
+                    b.Property<string>("OffMarketRateStatus")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("off_market_rate_status");
+
+                    b.Property<decimal?>("OffMarketVariancePercent")
+                        .HasPrecision(10, 4)
+                        .HasColumnType("numeric(10,4)")
+                        .HasColumnName("off_market_variance_percent");
 
                     b.Property<string>("PrimaryAmount")
                         .IsRequired()
@@ -14217,6 +14794,11 @@ namespace CBS.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("status");
 
+                    b.Property<decimal?>("SwapPoints")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("swap_points");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -14236,6 +14818,129 @@ namespace CBS.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("treasury_deals", (string)null);
+                });
+
+            modelBuilder.Entity("CBS.Domain.Treasury.TreasuryDerivativeAndRepoContract", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("contract_reference");
+
+                    b.Property<string>("BranchCode")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("branch_code");
+
+                    b.Property<decimal?>("CollateralFaceValue")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("collateral_face_value");
+
+                    b.Property<string>("CollateralIsin")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("collateral_isin");
+
+                    b.Property<string>("ContractType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("contract_type");
+
+                    b.Property<string>("CounterpartyBankBic")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("counterparty_bank_bic");
+
+                    b.Property<string>("CounterpartyName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("counterparty_name");
+
+                    b.Property<string>("CreatedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<int>("DayCountBase")
+                        .HasColumnType("integer")
+                        .HasColumnName("day_count_base");
+
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("direction");
+
+                    b.Property<decimal?>("FixedBenchmarkRate")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)")
+                        .HasColumnName("fixed_benchmark_rate");
+
+                    b.Property<decimal>("FixedOrRepoRate")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)")
+                        .HasColumnName("fixed_or_repo_rate");
+
+                    b.Property<string>("FloatingBenchmark")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("floating_benchmark");
+
+                    b.Property<decimal>("HaircutPercentage")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("numeric(6,2)")
+                        .HasColumnName("haircut_percentage");
+
+                    b.Property<DateTime>("MaturityDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("maturity_date");
+
+                    b.Property<string>("NetSettlementAmount")
+                        .HasColumnType("text")
+                        .HasColumnName("net_settlement_amount_json");
+
+                    b.Property<string>("NotionalOrPrincipal")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("notional_or_principal_json");
+
+                    b.Property<string>("RepurchaseAmount")
+                        .HasColumnType("text")
+                        .HasColumnName("repurchase_amount_json");
+
+                    b.Property<DateTime?>("SettledAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("settled_at_utc");
+
+                    b.Property<string>("SettledByUserId")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("settled_by_user_id");
+
+                    b.Property<string>("SettlementDirection")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("settlement_direction");
+
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("start_date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("treasury_derivative_repo_contracts", (string)null);
                 });
 
             modelBuilder.Entity("CBS.Domain.Treasury.TreasuryLimitProfile", b =>
@@ -14342,6 +15047,11 @@ namespace CBS.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(7,4)")
                         .HasColumnName("coupon_rate");
 
+                    b.Property<string>("CumulativeCouponReceived")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("cumulative_coupon_received_json");
+
                     b.Property<decimal>("CurrentMarketYield")
                         .HasPrecision(7, 4)
                         .HasColumnType("numeric(7,4)")
@@ -14352,13 +15062,26 @@ namespace CBS.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("face_value_json");
 
+                    b.Property<bool>("IsRedeemed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_redeemed");
+
                     b.Property<DateTime>("IssueDate")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("issue_date");
 
+                    b.Property<DateTime?>("LastCouponDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_coupon_date");
+
                     b.Property<DateTime>("LastMtmValuationDate")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_mtm_valuation_date");
+
+                    b.Property<string>("LastReclassificationReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("last_reclassification_reason");
 
                     b.Property<string>("MarketValue")
                         .IsRequired()
@@ -14373,6 +15096,15 @@ namespace CBS.Infrastructure.Persistence.Migrations
                         .HasPrecision(7, 4)
                         .HasColumnType("numeric(7,4)")
                         .HasColumnName("purchase_yield");
+
+                    b.Property<DateTime?>("RedeemedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("redeemed_at_utc");
+
+                    b.Property<string>("RegulatoryApprovalRef")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("regulatory_approval_ref");
 
                     b.Property<string>("SecurityName")
                         .IsRequired()
