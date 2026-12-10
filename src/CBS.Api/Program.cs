@@ -3598,6 +3598,258 @@ public partial class Program
             }
         });
 
+        // --- PHASE 49: MODULE 7 (AGENT BANKING, MFS/BINIMOY, CMS, DYNAMIC LIMITS, SECURITY & CALL CENTER) ---
+        adcApi.MapPost("/agents/outlets", async (
+            RegisterAgentOutletRequest request,
+            CBS.Application.Adc.Services.IModule7AdcService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.RegisterAgentOutletAsync(request, ct);
+                return Results.Created($"/api/v1/adc/agents/outlets/{result.AgentId}", result);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or KeyNotFoundException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        adcApi.MapGet("/agents/outlets", async (
+            CBS.Application.Adc.Services.IModule7AdcService service,
+            CancellationToken ct) => Results.Ok(await service.GetAllAgentOutletsAsync(ct)));
+
+        adcApi.MapPost("/agents/outlets/{agentId}/cash-in", async (
+            string agentId,
+            AgentCashTransactionRequest request,
+            CBS.Application.Adc.Services.IModule7AdcService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.ProcessAgentCashInAsync(agentId, request, ct));
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or KeyNotFoundException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        adcApi.MapPost("/agents/outlets/{agentId}/cash-out", async (
+            string agentId,
+            AgentCashTransactionRequest request,
+            CBS.Application.Adc.Services.IModule7AdcService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.ProcessAgentCashOutAsync(agentId, request, ct));
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or KeyNotFoundException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        adcApi.MapPost("/agents/outlets/{agentId}/replenish", async (
+            string agentId,
+            ReplenishAgentFloatRequest request,
+            CBS.Application.Adc.Services.IModule7AdcService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.ReplenishAgentFloatAsync(agentId, request, ct));
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or KeyNotFoundException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        adcApi.MapPost("/mfs/links", async (
+            LinkMfsWalletRequest request,
+            CBS.Application.Adc.Services.IModule7AdcService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.LinkMfsWalletAsync(request, ct);
+                return Results.Created($"/api/v1/adc/mfs/links/{result.LinkId}", result);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or KeyNotFoundException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        adcApi.MapGet("/mfs/links/customer/{cifNumber}", async (
+            string cifNumber,
+            CBS.Application.Adc.Services.IModule7AdcService service,
+            CancellationToken ct) => Results.Ok(await service.GetMfsWalletLinksByCifAsync(cifNumber, ct)));
+
+        adcApi.MapPost("/mfs/transfer", async (
+            MfsTransferRequest request,
+            CBS.Application.Adc.Services.IModule7AdcService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.ProcessMfsTransferAsync(request, ct));
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or KeyNotFoundException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        adcApi.MapPut("/channels/config", async (
+            UpsertAdcChannelConfigRequest request,
+            CBS.Application.Adc.Services.IModule7AdcService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.UpsertChannelConfigAsync(request, ct));
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        adcApi.MapGet("/channels/config", async (
+            CBS.Application.Adc.Services.IModule7AdcService service,
+            CancellationToken ct) => Results.Ok(await service.GetAllChannelConfigsAsync(ct)));
+
+        adcApi.MapPost("/cards", async (
+            IssueCardProfileRequest request,
+            CBS.Application.Adc.Services.IModule7AdcService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.IssueCardProfileAsync(request, ct);
+                return Results.Created($"/api/v1/adc/cards/{result.CardId}", result);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        adcApi.MapGet("/cards/customer/{cifNumber}", async (
+            string cifNumber,
+            CBS.Application.Adc.Services.IModule7AdcService service,
+            CancellationToken ct) => Results.Ok(await service.GetCardProfilesByCifAsync(cifNumber, ct)));
+
+        adcApi.MapPost("/cards/{cardId}/status", async (
+            string cardId,
+            UpdateCardStatusRequest request,
+            CBS.Application.Adc.Services.IModule7AdcService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.UpdateCardStatusAsync(cardId, request, ct));
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or KeyNotFoundException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        adcApi.MapPost("/cards/{cardId}/sync-cms", async (
+            string cardId,
+            CBS.Application.Adc.Services.IModule7AdcService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.SyncCardToCmsAsync(cardId, ct));
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or KeyNotFoundException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        adcApi.MapPost("/security/mfa/challenge", async (
+            IssueMfaChallengeRequest request,
+            CBS.Application.Adc.Services.IModule7AdcService service,
+            CancellationToken ct) => Results.Ok(await service.IssueMfaChallengeAsync(request, ct)));
+
+        adcApi.MapPost("/security/mfa/verify", async (
+            VerifyMfaChallengeRequest request,
+            CBS.Application.Adc.Services.IModule7AdcService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.VerifyMfaChallengeAsync(request, ct));
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or KeyNotFoundException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        adcApi.MapPost("/security/sessions/start", async (
+            StartAdcSessionRequest request,
+            CBS.Application.Adc.Services.IModule7AdcService service,
+            CancellationToken ct) => Results.Ok(await service.StartSecuritySessionAsync(request, ct)));
+
+        adcApi.MapPost("/security/sessions/{sessionId}/heartbeat", async (
+            string sessionId,
+            bool? recordFailedLogin,
+            CBS.Application.Adc.Services.IModule7AdcService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.HeartbeatSecuritySessionAsync(sessionId, recordFailedLogin ?? false, ct));
+            }
+            catch (Exception ex) when (ex is KeyNotFoundException)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+        });
+
+        adcApi.MapPost("/security/anomaly/evaluate", async (
+            EvaluateBehavioralAnomalyRequest request,
+            CBS.Application.Adc.Services.IModule7AdcService service,
+            CancellationToken ct) => Results.Ok(await service.EvaluateBehavioralAnomalyAsync(request, ct)));
+
+        adcApi.MapPost("/callcenter/tickets", async (
+            CreateCallCenterTicketRequest request,
+            CBS.Application.Adc.Services.IModule7AdcService service,
+            CancellationToken ct) =>
+        {
+            var result = await service.CreateCallCenterTicketAsync(request, ct);
+            return Results.Created($"/api/v1/adc/callcenter/tickets/{result.TicketId}", result);
+        });
+
+        adcApi.MapPost("/callcenter/tickets/{ticketId}/resolve", async (
+            string ticketId,
+            ResolveCallCenterTicketRequest request,
+            CBS.Application.Adc.Services.IModule7AdcService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.ResolveCallCenterTicketAsync(ticketId, request, ct));
+            }
+            catch (Exception ex) when (ex is ArgumentException or KeyNotFoundException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        adcApi.MapGet("/callcenter/tickets/customer/{cifNumber}", async (
+            string cifNumber,
+            CBS.Application.Adc.Services.IModule7AdcService service,
+            CancellationToken ct) => Results.Ok(await service.GetCallCenterTicketsByCifAsync(cifNumber, ct)));
+
         adcApi.MapGet("/reconciliation/batches/{batchId}", async (
             string batchId,
             ICrmAndAdcReconciliationService service,

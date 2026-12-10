@@ -88,6 +88,8 @@ public static class DependencyInjection
         services.AddScoped<ISecurityAuditRepository, EfSecurityAuditRepository>();
         services.AddScoped<IAiKnowledgeRepository, EfAiKnowledgeRepository>();
         services.AddScoped<IAdcRepository, EfAdcRepository>();
+        services.AddScoped<IModule7AdcRepository, EfModule7AdcRepository>();
+        services.AddScoped<CBS.Application.Adc.Services.IModule7AdcService, CBS.Application.Adc.Services.Module7AdcService>();
         services.AddScoped<IReconciliationRepository, EfReconciliationRepository>();
         services.AddScoped<IChequeClearingRepository, EfChequeClearingRepository>();
         services.AddScoped<IBeftnRepository, EfBeftnRepository>();

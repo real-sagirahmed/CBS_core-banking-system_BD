@@ -21,19 +21,25 @@ public class AdcCommandHandler
     private readonly ICustomerRepository _customerRepository;
     private readonly IGeneralLedgerService _glService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IModule7AdcRepository? _module7Repo;
+    private readonly ICustomerTransactionProfileRepository? _tpRepo;
 
     public AdcCommandHandler(
         IAdcRepository adcRepository,
         IAccountRepository accountRepository,
         ICustomerRepository customerRepository,
         IGeneralLedgerService glService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IModule7AdcRepository? module7Repo = null,
+        ICustomerTransactionProfileRepository? tpRepo = null)
     {
         _adcRepository = adcRepository ?? throw new ArgumentNullException(nameof(adcRepository));
         _accountRepository = accountRepository ?? throw new ArgumentNullException(nameof(accountRepository));
         _customerRepository = customerRepository ?? throw new ArgumentNullException(nameof(customerRepository));
         _glService = glService ?? throw new ArgumentNullException(nameof(glService));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
+        _module7Repo = module7Repo;
+        _tpRepo = tpRepo;
     }
 
     public async Task<ProcessIso8583Response> HandleProcessIso8583Async(ProcessIso8583Command command, CancellationToken ct = default)
@@ -88,19 +94,57 @@ public class AdcCommandHandler
                 TerminalRemainingCash: null);
         }
 
-        // 4. Daily Velocity / TP Check (BRPD 7.2.1-v)
-        if (req.Amount > 100000m)
+        // 4. Dynamic Channel Config, Daily Velocity & Customer TP Check (BRPD 7.2.1-v, x)
+        var channelConfig = _module7Repo is not null
+            ? await _module7Repo.GetChannelConfigAsync(req.Channel, "*", ct)
+            : null;
+
+        if (channelConfig is not null && !channelConfig.IsEnabled)
+        {
+            return new ProcessIso8583Response(
+                Mti: "0210",
+                Stan: req.Stan,
+                Rrn: req.Rrn,
+                ResponseCode: "57", // Transaction not permitted to cardholder/channel
+                StatusMessage: $"Channel '{req.Channel}' is disabled by bank configuration.",
+                ApprovedAmount: null,
+                RemainingBalance: account.Balance.Amount,
+                VoucherNumber: null,
+                TerminalRemainingCash: null);
+        }
+
+        decimal effectiveSingleLimit = channelConfig?.SingleTransactionLimit ?? 100000m;
+        if (req.Amount > effectiveSingleLimit)
         {
             return new ProcessIso8583Response(
                 Mti: "0210",
                 Stan: req.Stan,
                 Rrn: req.Rrn,
                 ResponseCode: "61", // Exceeds Withdrawal Amount Limit
-                StatusMessage: "Transaction exceeds single ADC withdrawal limit of BDT 100,000.",
+                StatusMessage: $"Transaction exceeds single ADC withdrawal limit of BDT {effectiveSingleLimit:N0}.",
                 ApprovedAmount: null,
                 RemainingBalance: account.Balance.Amount,
                 VoucherNumber: null,
                 TerminalRemainingCash: null);
+        }
+
+        if (_tpRepo is not null)
+        {
+            var tp = await _tpRepo.GetByCifAsync(account.Cif.Value, ct);
+            if (tp is not null && tp.MaxMonthlyAdcAmount.Amount > 0 &&
+                tp.CurrentMonthAdcAmount.Amount + req.Amount > tp.MaxMonthlyAdcAmount.Amount)
+            {
+                return new ProcessIso8583Response(
+                    Mti: "0210",
+                    Stan: req.Stan,
+                    Rrn: req.Rrn,
+                    ResponseCode: "61",
+                    StatusMessage: $"Customer Transaction Profile (TP) monthly ADC limit ({tp.MaxMonthlyAdcAmount.Amount:N2}) exceeded.",
+                    ApprovedAmount: null,
+                    RemainingBalance: account.Balance.Amount,
+                    VoucherNumber: null,
+                    TerminalRemainingCash: null);
+            }
         }
 
         // 5. Terminal Vault Cash Check (for ATM / CRM - BRPD 7.2.1-vi)

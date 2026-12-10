@@ -191,6 +191,13 @@ public class CbsDbContext : DbContext
     public DbSet<BackToBackDocumentReceipt> BackToBackDocumentReceipts => Set<BackToBackDocumentReceipt>();
     public DbSet<BackToBackHistoryEntry> BackToBackHistoryEntries => Set<BackToBackHistoryEntry>();
     public DbSet<TradeCommonClause> TradeCommonClauses => Set<TradeCommonClause>();
+    public DbSet<AgentOutlet> AgentOutlets => Set<AgentOutlet>();
+    public DbSet<MfsWalletLink> MfsWalletLinks => Set<MfsWalletLink>();
+    public DbSet<AdcChannelConfig> AdcChannelConfigs => Set<AdcChannelConfig>();
+    public DbSet<CardCmsProfile> CardCmsProfiles => Set<CardCmsProfile>();
+    public DbSet<AdcMfaChallenge> AdcMfaChallenges => Set<AdcMfaChallenge>();
+    public DbSet<AdcSecuritySession> AdcSecuritySessions => Set<AdcSecuritySession>();
+    public DbSet<CallCenterServiceTicket> CallCenterServiceTickets => Set<CallCenterServiceTicket>();
 
     public CbsDbContext(DbContextOptions<CbsDbContext> options) : base(options)
     {
@@ -373,6 +380,13 @@ public class CbsDbContext : DbContext
         modelBuilder.ApplyConfiguration(new TradeCommonClauseConfiguration());
         modelBuilder.ApplyConfiguration(new TreasuryDerivativeAndRepoConfiguration());
         modelBuilder.ApplyConfiguration(new TreasuryCounterpartySsiConfiguration());
+        modelBuilder.ApplyConfiguration(new AgentOutletConfiguration());
+        modelBuilder.ApplyConfiguration(new MfsWalletLinkConfiguration());
+        modelBuilder.ApplyConfiguration(new AdcChannelConfigConfiguration());
+        modelBuilder.ApplyConfiguration(new CardCmsProfileConfiguration());
+        modelBuilder.ApplyConfiguration(new AdcMfaChallengeConfiguration());
+        modelBuilder.ApplyConfiguration(new AdcSecuritySessionConfiguration());
+        modelBuilder.ApplyConfiguration(new CallCenterServiceTicketConfiguration());
 
         // Concurrency token and partial index enforcement
         if (Database.IsNpgsql())
