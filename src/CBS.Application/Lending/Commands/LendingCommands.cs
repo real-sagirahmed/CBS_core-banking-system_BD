@@ -187,7 +187,10 @@ public class LendingCommandHandler
         ArgumentException.ThrowIfNullOrWhiteSpace(userId);
 
         var allLoans = await _loanRepository.GetAllLoansAsync(ct);
-        var branchLoans = allLoans.Where(l => l.BranchCode == branchCode).ToList();
+        var normalizedBranchCode = branchCode.Trim();
+        var branchLoans = allLoans
+            .Where(l => string.Equals(l.BranchCode, normalizedBranchCode, StringComparison.OrdinalIgnoreCase))
+            .ToList();
 
         int totalProcessed = branchLoans.Count;
         int classifiedCount = 0;
@@ -254,7 +257,8 @@ public class LendingCommandHandler
 
         if (!string.IsNullOrWhiteSpace(branchCode))
         {
-            query = query.Where(l => l.BranchCode == branchCode);
+            var normalizedBranchCode = branchCode.Trim();
+            query = query.Where(l => string.Equals(l.BranchCode, normalizedBranchCode, StringComparison.OrdinalIgnoreCase));
         }
 
         return query.Select(l => new BangladeshBankClReportDto(

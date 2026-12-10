@@ -1432,6 +1432,150 @@ public class GeneralLedgerService : IGeneralLedgerService
         return voucher;
     }
 
+    public async Task<FinancialVoucher> PostBackToBackLcIssuanceAsync(
+        string branchSol,
+        string b2bLcNumber,
+        string masterLcNumber,
+        decimal lcAmount,
+        decimal cashMarginAmount,
+        decimal commissionAmount,
+        decimal vatAmount,
+        string? operativeAccountNumber,
+        string makerUserId,
+        string? checkerUserId = null,
+        CancellationToken ct = default)
+    {
+        var voucherNumber = GenerateVoucherNumber(branchSol, VoucherType.Transfer);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var effectiveChecker = string.IsNullOrWhiteSpace(checkerUserId) || checkerUserId == makerUserId
+            ? "SYSTEM_GL_AUTOPOST"
+            : checkerUserId;
+
+        var voucher = new FinancialVoucher(voucherNumber, branchSol, VoucherType.Transfer, today, makerUserId);
+
+        // Leg 1: Contingent Contra Recognition (BRPD 5.5.1-ix)
+        voucher.AddEntry(
+            StandardGlAccounts.CustomerLiabilityForLettersOfCredit,
+            DebitCredit.Debit,
+            Money.Bdt(lcAmount),
+            1.0m,
+            $"BTB LC Contingent Contra Debit {b2bLcNumber} (Master {masterLcNumber})");
+        voucher.AddEntry(
+            StandardGlAccounts.BankAcceptanceAndLcLiability,
+            DebitCredit.Credit,
+            Money.Bdt(lcAmount),
+            1.0m,
+            $"BTB LC Contingent Contra Credit {b2bLcNumber} (Master {masterLcNumber})");
+
+        // Leg 2: Marginal Deposit Hold (BRPD 5.5.1-x)
+        if (cashMarginAmount > 0m)
+        {
+            voucher.AddEntry(
+                StandardGlAccounts.CustomerCurrentDeposit,
+                DebitCredit.Debit,
+                Money.Bdt(cashMarginAmount),
+                1.0m,
+                $"BTB LC Margin Hold Debit A/C {operativeAccountNumber ?? "EXPORTER"} for {b2bLcNumber}");
+            voucher.AddEntry(
+                StandardGlAccounts.CustomerCashMarginDeposit,
+                DebitCredit.Credit,
+                Money.Bdt(cashMarginAmount),
+                1.0m,
+                $"BTB LC Cash Margin Liability Credit for {b2bLcNumber}");
+        }
+
+        // Leg 3: Standard/Preferential Commission + 15% VAT (BRPD 5.5.1-xv, xvi)
+        if (commissionAmount > 0m || vatAmount > 0m)
+        {
+            decimal totalFee = commissionAmount + vatAmount;
+            voucher.AddEntry(
+                StandardGlAccounts.CustomerCurrentDeposit,
+                DebitCredit.Debit,
+                Money.Bdt(totalFee),
+                1.0m,
+                $"BTB LC Commission & 15% VAT Debit A/C {operativeAccountNumber ?? "EXPORTER"} for {b2bLcNumber}");
+
+            if (commissionAmount > 0m)
+            {
+                voucher.AddEntry(
+                    StandardGlAccounts.TradeCommissionAndFeeIncome,
+                    DebitCredit.Credit,
+                    Money.Bdt(commissionAmount),
+                    1.0m,
+                    $"BTB LC Commission Income Credit for {b2bLcNumber}");
+            }
+
+            if (vatAmount > 0m)
+            {
+                voucher.AddEntry(
+                    StandardGlAccounts.StatutoryVatPayable,
+                    DebitCredit.Credit,
+                    Money.Bdt(vatAmount),
+                    1.0m,
+                    $"BTB LC 15% Statutory VAT Credit for {b2bLcNumber}");
+            }
+        }
+
+        voucher.AuthorizeAndPost(effectiveChecker);
+        await _voucherRepository.AddAsync(voucher, ct);
+        return voucher;
+    }
+
+    public async Task<FinancialVoucher> PostBackToBackLcClosureAsync(
+        string branchSol,
+        string b2bLcNumber,
+        decimal lcAmount,
+        decimal cashMarginAmount,
+        string? operativeAccountNumber,
+        string officerUserId,
+        string? checkerUserId = null,
+        CancellationToken ct = default)
+    {
+        var voucherNumber = GenerateVoucherNumber(branchSol, VoucherType.Transfer);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var effectiveChecker = string.IsNullOrWhiteSpace(checkerUserId) || checkerUserId == officerUserId
+            ? "SYSTEM_GL_AUTOPOST"
+            : checkerUserId;
+
+        var voucher = new FinancialVoucher(voucherNumber, branchSol, VoucherType.Transfer, today, officerUserId);
+
+        if (lcAmount > 0m)
+        {
+            voucher.AddEntry(
+                StandardGlAccounts.BankAcceptanceAndLcLiability,
+                DebitCredit.Debit,
+                Money.Bdt(lcAmount),
+                1.0m,
+                $"BTB LC Closure Contra Reversal Debit for {b2bLcNumber}");
+            voucher.AddEntry(
+                StandardGlAccounts.CustomerLiabilityForLettersOfCredit,
+                DebitCredit.Credit,
+                Money.Bdt(lcAmount),
+                1.0m,
+                $"BTB LC Closure Contra Reversal Credit for {b2bLcNumber}");
+        }
+
+        if (cashMarginAmount > 0m)
+        {
+            voucher.AddEntry(
+                StandardGlAccounts.CustomerCashMarginDeposit,
+                DebitCredit.Debit,
+                Money.Bdt(cashMarginAmount),
+                1.0m,
+                $"BTB LC Closure Cash Margin Release Debit for {b2bLcNumber}");
+            voucher.AddEntry(
+                StandardGlAccounts.CustomerCurrentDeposit,
+                DebitCredit.Credit,
+                Money.Bdt(cashMarginAmount),
+                1.0m,
+                $"BTB LC Closure Cash Margin Refund Credit A/C {operativeAccountNumber ?? "EXPORTER"} for {b2bLcNumber}");
+        }
+
+        voucher.AuthorizeAndPost(effectiveChecker);
+        await _voucherRepository.AddAsync(voucher, ct);
+        return voucher;
+    }
+
     public async Task<FinancialVoucher> ReverseVoucherAsync(
         string voucherNumber,
         string reversalMakerUserId,

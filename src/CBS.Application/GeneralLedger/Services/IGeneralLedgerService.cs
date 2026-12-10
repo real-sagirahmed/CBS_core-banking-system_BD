@@ -279,6 +279,29 @@ public interface IGeneralLedgerService
         string? checkerUserId = null,
         CancellationToken ct = default);
 
+    Task<FinancialVoucher> PostBackToBackLcIssuanceAsync(
+        string branchSol,
+        string b2bLcNumber,
+        string masterLcNumber,
+        decimal lcAmount,
+        decimal cashMarginAmount,
+        decimal commissionAmount,
+        decimal vatAmount,
+        string? operativeAccountNumber,
+        string makerUserId,
+        string? checkerUserId = null,
+        CancellationToken ct = default);
+
+    Task<FinancialVoucher> PostBackToBackLcClosureAsync(
+        string branchSol,
+        string b2bLcNumber,
+        decimal lcAmount,
+        decimal cashMarginAmount,
+        string? operativeAccountNumber,
+        string officerUserId,
+        string? checkerUserId = null,
+        CancellationToken ct = default);
+
     Task<FinancialVoucher> ReverseVoucherAsync(
         string voucherNumber,
         string reversalMakerUserId,

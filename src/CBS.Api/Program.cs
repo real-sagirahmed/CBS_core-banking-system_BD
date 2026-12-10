@@ -7075,6 +7075,217 @@ public partial class Program
             }
         });
 
+        // 5.6.1-i: Replace Master LC / Contract with Replaced LC (RLC) and transfer lien obligations
+        masterExportLcApi.MapPost("/{lcNumber}/replace-with-rlc", async (
+            string lcNumber,
+            ReplaceMasterLcWithRlcRequest request,
+            IMasterExportLcService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.ReplaceMasterExportLcWithRlcAsync(lcNumber, request, ct);
+                return Results.Ok(result);
+            }
+            catch (InvariantViolationException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message, invariant = ex.InvariantName, regulatoryRef = ex.RegulatoryReference });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        // 5.6.1-xi & 5.5.1-xxxvi: 360-degree Master LC Liability & History Report from DB
+        masterExportLcApi.MapGet("/{lcNumber}/history-360", async (
+            string lcNumber,
+            IMasterExportLcService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.GetMasterLc360HistoryReportAsync(lcNumber, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+        });
+
+        // --- MODULE 5.5: ENTERPRISE BACK-TO-BACK (BTB) IMPORT LC ENGINE (BRPD Circular 12, Clause 5.5.1) ---
+        var b2bLcApi = app.MapGroup("/api/v1/trade/b2b-lcs")
+            .WithTags("Module 5.5: Back-to-Back LC Engine (BRPD 5.5.1)")
+            .RequireRateLimiting("fixed-window-rate-limit");
+
+        b2bLcApi.MapPost("/open", async (
+            OpenEnterpriseB2bLcRequest request,
+            IMasterExportLcService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.OpenEnterpriseB2bLcAsync(request, ct);
+                return Results.Created($"/api/v1/trade/b2b-lcs/{result.B2bLcNumber}", result);
+            }
+            catch (InvariantViolationException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message, invariant = ex.InvariantName, regulatoryRef = ex.RegulatoryReference });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        b2bLcApi.MapGet("/{b2bLcNumber}", async (
+            string b2bLcNumber,
+            IMasterExportLcService service,
+            CancellationToken ct) =>
+        {
+            var result = await service.GetEnterpriseB2bLcAsync(b2bLcNumber, ct);
+            return result is not null ? Results.Ok(result) : Results.NotFound();
+        });
+
+        b2bLcApi.MapPost("/{b2bLcNumber}/documents/receive", async (
+            string b2bLcNumber,
+            RegisterB2bDocumentReceiptRequest request,
+            IMasterExportLcService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.RegisterB2bDocumentReceiptAsync(b2bLcNumber, request, ct);
+                return Results.Ok(result);
+            }
+            catch (InvariantViolationException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message, invariant = ex.InvariantName, regulatoryRef = ex.RegulatoryReference });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        b2bLcApi.MapPost("/{b2bLcNumber}/tag-sg", async (
+            string b2bLcNumber,
+            TagSgOnB2bRequest request,
+            IMasterExportLcService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.TagShippingGuaranteeOnB2bAsync(b2bLcNumber, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        b2bLcApi.MapPost("/{b2bLcNumber}/remarks", async (
+            string b2bLcNumber,
+            AddB2bRemarkRequest request,
+            IMasterExportLcService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.AddB2bHistoryRemarkAsync(b2bLcNumber, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        b2bLcApi.MapPost("/{b2bLcNumber}/retire", async (
+            string b2bLcNumber,
+            RetireOrCloseB2bRequest request,
+            IMasterExportLcService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.RetireOrCloseB2bLcAsync(b2bLcNumber, request, ct);
+                return Results.Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        b2bLcApi.MapGet("/reports/outstanding", async (
+            IMasterExportLcService service,
+            CancellationToken ct) =>
+        {
+            var result = await service.GetOutstandingB2bReportAsync(ct);
+            return Results.Ok(result);
+        });
+
+        b2bLcApi.MapGet("/reports/exceptions", async (
+            DateOnly? asOfDate,
+            IMasterExportLcService service,
+            CancellationToken ct) =>
+        {
+            var date = asOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+            var result = await service.GetB2bExceptionReportAsync(date, ct);
+            return Results.Ok(result);
+        });
+
+        b2bLcApi.MapGet("/clauses", async (
+            IMasterExportLcService service,
+            CancellationToken ct) =>
+        {
+            var result = await service.GetStandardClausesAsync(ct);
+            return Results.Ok(result);
+        });
+
+        b2bLcApi.MapPost("/clauses", async (
+            CreateTradeCommonClauseRequest request,
+            IMasterExportLcService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var result = await service.CreateStandardClauseAsync(request, ct);
+                return Results.Created($"/api/v1/trade/b2b-lcs/clauses/{result.ClauseCode}", result);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
         // --- PHASE 26: TRADE BASED MONEY LAUNDERING (TBML) PREVENTION ENGINE (BRPD Circular 12 Module 5.7 & 5.0) ---
         var tbmlApi = app.MapGroup("/api/v1/trade/tbml")
             .AddEndpointFilter<FinancialAuthorizationFilter>()

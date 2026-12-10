@@ -185,6 +185,10 @@ public class CbsDbContext : DbContext
     public DbSet<BankGuaranteeAmendmentRecord> BankGuaranteeAmendments => Set<BankGuaranteeAmendmentRecord>();
     public DbSet<BankGuaranteeCommissionAccrualItem> BankGuaranteeCommissionAccruals => Set<BankGuaranteeCommissionAccrualItem>();
     public DbSet<BankGuaranteeMarginLedgerEntry> BankGuaranteeMarginEntries => Set<BankGuaranteeMarginLedgerEntry>();
+    public DbSet<BackToBackLc> BackToBackLcs => Set<BackToBackLc>();
+    public DbSet<BackToBackDocumentReceipt> BackToBackDocumentReceipts => Set<BackToBackDocumentReceipt>();
+    public DbSet<BackToBackHistoryEntry> BackToBackHistoryEntries => Set<BackToBackHistoryEntry>();
+    public DbSet<TradeCommonClause> TradeCommonClauses => Set<TradeCommonClause>();
 
     public CbsDbContext(DbContextOptions<CbsDbContext> options) : base(options)
     {
@@ -361,6 +365,10 @@ public class CbsDbContext : DbContext
         modelBuilder.ApplyConfiguration(new BankGuaranteeAmendmentRecordConfiguration());
         modelBuilder.ApplyConfiguration(new BankGuaranteeCommissionAccrualItemConfiguration());
         modelBuilder.ApplyConfiguration(new BankGuaranteeMarginLedgerEntryConfiguration());
+        modelBuilder.ApplyConfiguration(new BackToBackLcConfiguration());
+        modelBuilder.ApplyConfiguration(new BackToBackDocumentReceiptConfiguration());
+        modelBuilder.ApplyConfiguration(new BackToBackHistoryEntryConfiguration());
+        modelBuilder.ApplyConfiguration(new TradeCommonClauseConfiguration());
 
         // Concurrency token and partial index enforcement
         if (Database.IsNpgsql())
@@ -369,6 +377,7 @@ public class CbsDbContext : DbContext
             modelBuilder.Entity<TellerDrawer>().Property<uint>("xmin").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
             modelBuilder.Entity<LoanAccount>().Property<uint>("xmin").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
             modelBuilder.Entity<DocumentaryCredit>().Property<uint>("xmin").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
+            modelBuilder.Entity<BackToBackLc>().Property<uint>("xmin").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
             modelBuilder.Entity<ImportBill>().Property<uint>("xmin").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
             modelBuilder.Entity<PostImportLoanFacility>().Property<uint>("xmin").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
             modelBuilder.Entity<ImportBillOfEntry>().Property<uint>("xmin").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
@@ -578,6 +587,7 @@ public class CbsDbContext : DbContext
             modelBuilder.Entity<QuardLoanFacility>().Property<byte[]>("RowVersion").IsConcurrencyToken();
             modelBuilder.Entity<CfrcRemittanceTransaction>().Property<byte[]>("RowVersion").IsConcurrencyToken();
             modelBuilder.Entity<CfrcReconciliationBatch>().Property<byte[]>("RowVersion").IsConcurrencyToken();
+            modelBuilder.Entity<BackToBackLc>().Property<byte[]>("RowVersion").IsConcurrencyToken();
 
             modelBuilder.Entity<UserSession>()
                 .HasIndex(s => s.UserId)

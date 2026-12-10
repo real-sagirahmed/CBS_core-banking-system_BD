@@ -192,6 +192,7 @@ public static class DependencyInjection
         services.AddScoped<CBS.Application.ForeignRemittance.ICfrcRemittanceRepository, EfCfrcRemittanceRepository>();
         services.AddScoped<CBS.Application.ForeignRemittance.Services.ICfrcRemittanceService, CBS.Application.ForeignRemittance.Services.CfrcRemittanceService>();
         services.AddScoped<CBS.Application.TradeFinance.Services.IBankGuaranteeService, CBS.Application.TradeFinance.Services.BankGuaranteeService>();
+        services.AddScoped<CBS.Application.TradeFinance.IBackToBackLcRepository, EfBackToBackLcRepository>();
         services.AddHttpClient();
 
         return services;
@@ -238,6 +239,30 @@ public static class DependencyInjection
                 Guid.NewGuid(), "6109.10", "Men's Cotton T-Shirts", "PC", 4.00m, 8.00m,
                 CBS.Domain.ValueObjects.Currency.USD, new DateOnly(2026, 1, 1), "BGMEA Minimum Export Benchmark")).GetAwaiter().GetResult();
 
+            uow.SaveChangesAsync().GetAwaiter().GetResult();
+        }
+
+        // Seed Standard Trade Common Clauses (BRPD Circular 12 Module 5.5.1-xxxiv)
+        var b2bRepo = scope.ServiceProvider.GetRequiredService<CBS.Application.TradeFinance.IBackToBackLcRepository>();
+        var existingClauses = b2bRepo.GetAllCommonClausesAsync().GetAwaiter().GetResult();
+        if (existingClauses.Count == 0)
+        {
+            var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            b2bRepo.AddCommonClauseAsync(new CBS.Domain.TradeFinance.TradeCommonClause(
+                Guid.NewGuid(), "DOC-ORIGIN", "Certificate of Origin",
+                "CERTIFICATE OF ORIGIN IN DUPLICATE ISSUED BY CHAMBER OF COMMERCE OF EXPORTING COUNTRY REQUIRED.")).GetAwaiter().GetResult();
+            b2bRepo.AddCommonClauseAsync(new CBS.Domain.TradeFinance.TradeCommonClause(
+                Guid.NewGuid(), "NO-TRANS", "Transshipment Prohibited",
+                "TRANSSHIPMENT STRICTLY PROHIBITED; BILL OF LADING MUST EVIDENCE DIRECT VESSEL SHIPMENT.")).GetAwaiter().GetResult();
+            b2bRepo.AddCommonClauseAsync(new CBS.Domain.TradeFinance.TradeCommonClause(
+                Guid.NewGuid(), "B2B-LIEN", "Master LC Lien Clause",
+                "THIS BACK-TO-BACK CREDIT IS ESTABLISHED UNDER LIEN OF MASTER EXPORT LC; PAYMENT REALIZED FROM EXPORT PROCEEDS.")).GetAwaiter().GetResult();
+            b2bRepo.AddCommonClauseAsync(new CBS.Domain.TradeFinance.TradeCommonClause(
+                Guid.NewGuid(), "PSI-CERT", "Pre-Shipment Inspection",
+                "CLEAN REPORT OF FINDINGS (CRF) / PSI CERTIFICATE ISSUED BY APPROVED INSPECTION AGENCY MANDATORY.")).GetAwaiter().GetResult();
+            b2bRepo.AddCommonClauseAsync(new CBS.Domain.TradeFinance.TradeCommonClause(
+                Guid.NewGuid(), "LOCAL-MI", "Local Merchant Invoice",
+                "LOCAL BTB DELIVERY CHALLAN & MERCHANT INVOICE COUNTERSIGNED BY EXPORTING GARMENTS FACTORY REQUIRED.")).GetAwaiter().GetResult();
             uow.SaveChangesAsync().GetAwaiter().GetResult();
         }
     }

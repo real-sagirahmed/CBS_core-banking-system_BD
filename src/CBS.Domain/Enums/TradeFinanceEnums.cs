@@ -96,3 +96,37 @@ public enum TbmlAlertStatus
     EscalatedToCamlco = 3,
     ClearedWithJustification = 4
 }
+
+// =========================================================================
+// MODULE 5.5 BACK-TO-BACK LC ENUMS (BRPD Circular 12, Clause 5.5.1)
+// =========================================================================
+
+public enum B2bTenorType
+{
+    Sight = 1,
+    Usance = 2
+}
+
+public enum BackToBackLcStatus
+{
+    Draft = 1,
+    Issued = 2,
+    DocumentsReceived = 3,
+    Accepted = 4,
+    Retired = 5,
+    Cancelled = 6
+}
+
+public enum B2bDocumentStatus
+{
+    ReceivedClean = 1,
+    Discrepant = 2,
+    AcceptedForPayment = 3,
+    Retired = 4
+}
+
+public enum B2bChargeTier
+{
+    Standard = 1,
+    Preferential = 2
+}

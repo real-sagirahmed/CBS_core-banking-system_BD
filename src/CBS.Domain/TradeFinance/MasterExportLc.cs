@@ -226,6 +226,15 @@ public sealed class MasterExportLc : AggregateRoot<string>
                     "BRPD Circular 12/2024 (5.6.1-iii)",
                     $"Cannot decrease Master LC amount to {newAmount.Amount} {newAmount.Currency}. New B2B ceiling ({newCeiling}) is less than active B2B allocation ({CumulativeB2bAllocatedAmount.Amount}).");
             }
+
+            decimal totalFinancingObligations = CumulativeB2bAllocatedAmount.Amount + CumulativePackingCreditAllocatedAmount.Amount;
+            if (totalFinancingObligations > newAmount.Amount)
+            {
+                throw new InvariantViolationException(
+                    "MasterLcTotalFinancingLimitInvariant",
+                    "BRPD Circular 12/2024 (5.6.1-iv)",
+                    $"Cannot decrease Master LC amount to {newAmount.Amount} {newAmount.Currency}. Total active financing obligations (BTB + Packing Credit = {totalFinancingObligations}) exceed proposed Master LC value.");
+            }
         }
 
         TotalAmount = newAmount;
@@ -252,7 +261,79 @@ public sealed class MasterExportLc : AggregateRoot<string>
                 $"Cannot close Master Export LC '{Id}' because active Back-to-Back LCs totaling {CumulativeB2bAllocatedAmount.Amount} {CumulativeB2bAllocatedAmount.Currency} remain open.");
         }
 
+        if (CumulativePackingCreditAllocatedAmount.Amount > 0m)
+        {
+            throw new InvariantViolationException(
+                "MasterLcCannotCloseWithActivePackingCreditInvariant",
+                "BRPD Circular 12/2024 (5.6.1-viii, ix)",
+                $"Cannot close Master Export LC '{Id}' because active Packing Credit obligations totaling {CumulativePackingCreditAllocatedAmount.Amount} {CumulativePackingCreditAllocatedAmount.Currency} remain open.");
+        }
+
         Status = MasterLcStatus.Closed;
+    }
+
+    /// <summary>
+    /// Marks current Master LC/Contract as Replaced by a Replaced LC (RLC) and clears its local obligations after transfer (BRPD 5.6.1-i).
+    /// </summary>
+    public (Money TransferredB2b, Money TransferredPackingCredit) MarkReplacedByRlc(
+        string rlcNumber,
+        string makerUserId,
+        string checkerUserId)
+    {
+        if (string.IsNullOrWhiteSpace(rlcNumber))
+            throw new ArgumentException("Replaced LC (RLC) number is required.", nameof(rlcNumber));
+        if (Status != MasterLcStatus.Active)
+            throw new InvalidOperationException($"Cannot replace Master LC '{Id}' in status '{Status}'. Must be Active.");
+        if (string.Equals(makerUserId.Trim(), checkerUserId.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvariantViolationException(
+                "MakerCheckerSeparationInvariant",
+                "BRPD Circular 12/2024 (1.3.18)",
+                "Maker cannot self-authorize MLC-to-RLC replacement.");
+        }
+
+        var b2bTransferred = CumulativeB2bAllocatedAmount;
+        var pcTransferred = CumulativePackingCreditAllocatedAmount;
+
+        ReplacedContractRef = rlcNumber.Trim().ToUpperInvariant();
+        CumulativeB2bAllocatedAmount = Money.Zero(TotalAmount.Currency);
+        CumulativePackingCreditAllocatedAmount = Money.Zero(TotalAmount.Currency);
+        Status = MasterLcStatus.Replaced;
+
+        return (b2bTransferred, pcTransferred);
+    }
+
+    /// <summary>
+    /// Receives transferred B2B and Packing Credit lien obligations onto a Replaced LC (RLC) (BRPD 5.6.1-i).
+    /// </summary>
+    public void ReceiveReplacedObligations(Money transferredB2b, Money transferredPc)
+    {
+        ArgumentNullException.ThrowIfNull(transferredB2b);
+        ArgumentNullException.ThrowIfNull(transferredPc);
+
+        if (Status != MasterLcStatus.Active)
+            throw new InvalidOperationException($"Replaced LC '{Id}' must be Active to receive lien obligations.");
+
+        var totalB2b = CumulativeB2bAllocatedAmount + transferredB2b;
+        if (totalB2b > MaxPermissibleB2bAmount)
+        {
+            throw new InvariantViolationException(
+                "RlcValueAdditionCeilingInvariant",
+                "BRPD Circular 12/2024 (5.6.1-i, ii)",
+                $"Transferred B2B obligations ({totalB2b.Amount}) exceed RLC statutory B2B ceiling ({MaxPermissibleB2bAmount.Amount}).");
+        }
+
+        var totalFinancing = totalB2b + CumulativePackingCreditAllocatedAmount + transferredPc;
+        if (totalFinancing > TotalAmount)
+        {
+            throw new InvariantViolationException(
+                "RlcTotalFinancingLimitInvariant",
+                "BRPD Circular 12/2024 (5.6.1-i, iv)",
+                $"Transferred obligations ({totalFinancing.Amount}) exceed RLC total amount ({TotalAmount.Amount}).");
+        }
+
+        CumulativeB2bAllocatedAmount = totalB2b;
+        CumulativePackingCreditAllocatedAmount += transferredPc;
     }
 
     /// <summary>

@@ -41,7 +41,9 @@ public sealed class LoanClassificationService : ILoanClassificationService
         ArgumentException.ThrowIfNullOrWhiteSpace(branchCode);
 
         var allLoans = await _loanRepo.GetAllLoansAsync(cancellationToken);
+        var normalizedBranchCode = branchCode.Trim();
         var branchLoans = allLoans
+            .Where(l => string.Equals(l.BranchCode, normalizedBranchCode, StringComparison.OrdinalIgnoreCase))
             .Where(l => !l.IsWrittenOff && l.LoanStatus != LoanAccountStatus.WrittenOff)
             .ToList();
 
@@ -122,6 +124,8 @@ public sealed class LoanClassificationService : ILoanClassificationService
     {
         var allLoans = await _loanRepo.GetAllLoansAsync(cancellationToken);
         var activeLoans = allLoans
+            .Where(l => string.IsNullOrWhiteSpace(branchCode)
+                || string.Equals(l.BranchCode, branchCode.Trim(), StringComparison.OrdinalIgnoreCase))
             .Where(l => !l.IsWrittenOff && l.LoanStatus != LoanAccountStatus.WrittenOff)
             .ToList();
 
