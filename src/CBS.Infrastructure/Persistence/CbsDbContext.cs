@@ -198,6 +198,24 @@ public class CbsDbContext : DbContext
     public DbSet<AdcMfaChallenge> AdcMfaChallenges => Set<AdcMfaChallenge>();
     public DbSet<AdcSecuritySession> AdcSecuritySessions => Set<AdcSecuritySession>();
     public DbSet<CallCenterServiceTicket> CallCenterServiceTickets => Set<CallCenterServiceTicket>();
+    public DbSet<CustomerTaxAndDutyProfile> CustomerTaxAndDutyProfiles => Set<CustomerTaxAndDutyProfile>();
+    public DbSet<CustomerProfessionProfile> CustomerProfessionProfiles => Set<CustomerProfessionProfile>();
+    public DbSet<CustomerSourceOfFundsRecord> CustomerSourceOfFundsRecords => Set<CustomerSourceOfFundsRecord>();
+    public DbSet<EnterpriseFinancialAndFactoryProfile> EnterpriseFinancialAndFactoryProfiles => Set<EnterpriseFinancialAndFactoryProfile>();
+    public DbSet<CustomerRelationshipLink> CustomerRelationshipLinks => Set<CustomerRelationshipLink>();
+    public DbSet<TransactionBearerRecord> TransactionBearerRecords => Set<TransactionBearerRecord>();
+    public DbSet<CustomerPhotoArtefact> CustomerPhotoArtefacts => Set<CustomerPhotoArtefact>();
+    public DbSet<SignatureViewAuditLog> SignatureViewAuditLogs => Set<SignatureViewAuditLog>();
+    public DbSet<CustomerProfileChangeLog> CustomerProfileChangeLogs => Set<CustomerProfileChangeLog>();
+    public DbSet<CustomerTaxAndDutyProfile> CustomerTaxAndDutyProfiles => Set<CustomerTaxAndDutyProfile>();
+    public DbSet<CustomerProfessionProfile> CustomerProfessionProfiles => Set<CustomerProfessionProfile>();
+    public DbSet<CustomerSourceOfFundsRecord> CustomerSourceOfFundsRecords => Set<CustomerSourceOfFundsRecord>();
+    public DbSet<EnterpriseFinancialAndFactoryProfile> EnterpriseFinancialAndFactoryProfiles => Set<EnterpriseFinancialAndFactoryProfile>();
+    public DbSet<CustomerRelationshipLink> CustomerRelationshipLinks => Set<CustomerRelationshipLink>();
+    public DbSet<TransactionBearerRecord> TransactionBearerRecords => Set<TransactionBearerRecord>();
+    public DbSet<CustomerPhotoArtefact> CustomerPhotoArtefacts => Set<CustomerPhotoArtefact>();
+    public DbSet<SignatureViewAuditLog> SignatureViewAuditLogs => Set<SignatureViewAuditLog>();
+    public DbSet<CustomerProfileChangeLog> CustomerProfileChangeLogs => Set<CustomerProfileChangeLog>();
 
     public CbsDbContext(DbContextOptions<CbsDbContext> options) : base(options)
     {
@@ -387,6 +405,24 @@ public class CbsDbContext : DbContext
         modelBuilder.ApplyConfiguration(new AdcMfaChallengeConfiguration());
         modelBuilder.ApplyConfiguration(new AdcSecuritySessionConfiguration());
         modelBuilder.ApplyConfiguration(new CallCenterServiceTicketConfiguration());
+        modelBuilder.ApplyConfiguration(new CustomerTaxAndDutyProfileConfiguration());
+        modelBuilder.ApplyConfiguration(new CustomerProfessionProfileConfiguration());
+        modelBuilder.ApplyConfiguration(new CustomerSourceOfFundsRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new EnterpriseFinancialAndFactoryProfileConfiguration());
+        modelBuilder.ApplyConfiguration(new CustomerRelationshipLinkConfiguration());
+        modelBuilder.ApplyConfiguration(new TransactionBearerRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new CustomerPhotoArtefactConfiguration());
+        modelBuilder.ApplyConfiguration(new SignatureViewAuditLogConfiguration());
+        modelBuilder.ApplyConfiguration(new CustomerProfileChangeLogConfiguration());
+        modelBuilder.ApplyConfiguration(new CustomerTaxAndDutyProfileConfiguration());
+        modelBuilder.ApplyConfiguration(new CustomerProfessionProfileConfiguration());
+        modelBuilder.ApplyConfiguration(new CustomerSourceOfFundsRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new EnterpriseFinancialAndFactoryProfileConfiguration());
+        modelBuilder.ApplyConfiguration(new CustomerRelationshipLinkConfiguration());
+        modelBuilder.ApplyConfiguration(new TransactionBearerRecordConfiguration());
+        modelBuilder.ApplyConfiguration(new CustomerPhotoArtefactConfiguration());
+        modelBuilder.ApplyConfiguration(new SignatureViewAuditLogConfiguration());
+        modelBuilder.ApplyConfiguration(new CustomerProfileChangeLogConfiguration());
 
         // Concurrency token and partial index enforcement
         if (Database.IsNpgsql())

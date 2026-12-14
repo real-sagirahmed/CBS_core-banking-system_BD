@@ -101,3 +101,71 @@ public enum OnboardingChannel
     BranchPhysical = 3,
     AgentBanking = 4
 }
+
+public enum CustomerRelationshipType
+{
+    Nominee = 1,
+    Introducer = 2,
+    Guarantor = 3,
+    Grantor = 4,
+    LegalGuardian = 5,
+    PowerOfAttorney = 6,
+    Director = 7,
+    BeneficialOwner = 8,
+    SpouseOrCloseAssociate = 9
+}
+
+public enum SourceOfFundsType
+{
+    Salary = 1,
+    BusinessIncome = 2,
+    ForeignRemittance = 3,
+    RentalIncome = 4,
+    SaleOfAssets = 5,
+    Agriculture = 6,
+    InvestmentDividend = 7,
+    Other = 8
+}
+
+public enum GovtDutyRegistrationType
+{
+    IncomeTaxTin = 1,
+    VatBin = 2,
+    AdvanceIncomeTax = 3,
+    CustomsExcise = 4
+}
+
+public enum EnterpriseScaleType
+{
+    Startup = 1,
+    Micro = 2,
+    Small = 3,
+    Medium = 4,
+    Large = 5
+}
+
+public enum BearerRelationshipType
+{
+    Employee = 1,
+    BusinessRepresentative = 2,
+    Relative = 3,
+    AuthorizedMessenger = 4,
+    Other = 5
+}
+
+public enum ArtefactStorageMediaType
+{
+    EncryptedDatabaseBlob = 1,
+    OnPremObjectVault = 2,
+    ArchiveWormStorage = 3
+}
+
+public enum CustomerChangeCategory
+{
+    ContactInfo = 1,
+    Address = 2,
+    LifecycleStatus = 3,
+    TaxAndDuty = 4,
+    ProfessionAndCdd = 5,
+    RiskAndCreditGrading = 6
+}

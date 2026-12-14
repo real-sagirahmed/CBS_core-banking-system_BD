@@ -90,6 +90,8 @@ public static class DependencyInjection
         services.AddScoped<IAdcRepository, EfAdcRepository>();
         services.AddScoped<IModule7AdcRepository, EfModule7AdcRepository>();
         services.AddScoped<CBS.Application.Adc.Services.IModule7AdcService, CBS.Application.Adc.Services.Module7AdcService>();
+        services.AddScoped<IModule8CrmRepository, EfModule8CrmRepository>();
+        services.AddScoped<CBS.Application.Customers.Services.IModule8CrmService, CBS.Application.Customers.Services.Module8CrmService>();
         services.AddScoped<IReconciliationRepository, EfReconciliationRepository>();
         services.AddScoped<IChequeClearingRepository, EfChequeClearingRepository>();
         services.AddScoped<IBeftnRepository, EfBeftnRepository>();
@@ -104,6 +106,8 @@ public static class DependencyInjection
         services.AddScoped<IDepositLienRepository, EfDepositLienRepository>();
         services.AddScoped<IForeignRemittanceRepository, EfForeignRemittanceRepository>();
         services.AddScoped<ICrmRepository, EfCrmRepository>();
+        services.AddScoped<IModule8CrmRepository, EfModule8CrmRepository>();
+        services.AddScoped<CBS.Application.Customers.Services.IModule8CrmService, CBS.Application.Customers.Services.Module8CrmService>();
         services.AddScoped<ISystemAdminRepository, EfSystemAdminRepository>();
         services.AddScoped<IMisReportingRepository, EfMisReportingRepository>();
         services.AddScoped<ITrainingAndAwarenessRepository, EfTrainingAndAwarenessRepository>();

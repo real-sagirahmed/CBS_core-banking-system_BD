@@ -26,7 +26,7 @@ public sealed class Module7AdcTests
             dailyCashOutLimit: 300000m,
             commissionRateBps: 50);
 
-        var today = new DateOnly(2026, 12, 10);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var cashInComm = outlet.ProcessCashIn(20000m, today);
         Assert.Equal(100m, cashInComm);
         Assert.Equal(180000m, outlet.CurrentFloatBalance);
@@ -70,7 +70,7 @@ public sealed class Module7AdcTests
 
         Assert.Equal("sa***@binimoy", binimoy.MaskedWalletIdentifier);
 
-        var today = new DateOnly(2026, 12, 10);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         bkash.ValidateAndConsumeLimit(20000m, today);
         Assert.Throws<InvalidOperationException>(() => bkash.ValidateAndConsumeLimit(15000m, today));
 

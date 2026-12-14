@@ -70,5 +70,7 @@ public enum CustomerLifecycleStatus
     Active = 3,
     Suspended = 4,
     Closed = 5,
-    Rejected = 6
+    Rejected = 6,
+    Deceased = 7,
+    Inactive = 8
 }

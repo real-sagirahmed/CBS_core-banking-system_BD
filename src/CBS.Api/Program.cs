@@ -5405,6 +5405,232 @@ public partial class Program
             }
         });
 
+        // --- PHASE 50: MODULE 8 (SEARCH, EXTENDED KYC/CDD, BEARER, SIGNATURE VIEW AUDIT, HISTORY & REPORTS) ---
+        crmApi.MapGet("/search/customers", async (
+            string? name, string? nid, string? mobile, string? sectorCode,
+            string? district, CustomerLifecycleStatus? status, string? groupId, int? limit,
+            CBS.Application.Customers.Services.IModule8CrmService service,
+            CancellationToken ct) =>
+            Results.Ok(await service.SearchCustomersAsync(name, nid, mobile, sectorCode, district, status, groupId, limit ?? 100, ct)));
+
+        crmApi.MapGet("/search/groups", async (
+            string? groupName, string? parentCif,
+            CBS.Application.Customers.Services.IModule8CrmService service,
+            CancellationToken ct) =>
+            Results.Ok(await service.SearchCorporateGroupsAsync(groupName, parentCif, ct)));
+
+        crmApi.MapPut("/customers/{cif}/tax-duties", async (
+            string cif, UpsertTaxAndDutyProfileRequest request,
+            CBS.Application.Customers.Services.IModule8CrmService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.UpsertTaxProfileAsync(cif, request, ct));
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        crmApi.MapGet("/customers/{cif}/tax-duties", async (
+            string cif, CBS.Application.Customers.Services.IModule8CrmService service, CancellationToken ct) =>
+            Results.Ok(await service.GetTaxProfilesAsync(cif, ct)));
+
+        crmApi.MapPut("/customers/{cif}/profession", async (
+            string cif, UpsertProfessionProfileRequest request,
+            CBS.Application.Customers.Services.IModule8CrmService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.UpsertProfessionProfileAsync(cif, request, ct));
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        crmApi.MapGet("/customers/{cif}/profession", async (
+            string cif, CBS.Application.Customers.Services.IModule8CrmService service, CancellationToken ct) =>
+        {
+            var result = await service.GetProfessionProfileAsync(cif, ct);
+            return result is null ? Results.NotFound() : Results.Ok(result);
+        });
+
+        crmApi.MapPost("/customers/{cif}/source-of-funds", async (
+            string cif, AddSourceOfFundsRequest request,
+            CBS.Application.Customers.Services.IModule8CrmService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.AddSourceOfFundsAsync(cif, request, ct));
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        crmApi.MapGet("/customers/{cif}/source-of-funds", async (
+            string cif, CBS.Application.Customers.Services.IModule8CrmService service, CancellationToken ct) =>
+            Results.Ok(await service.GetSourceOfFundsAsync(cif, ct)));
+
+        crmApi.MapPut("/corporate/{cif}/enterprise-profile", async (
+            string cif, UpsertEnterpriseFinancialProfileRequest request,
+            CBS.Application.Customers.Services.IModule8CrmService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.UpsertEnterpriseProfileAsync(cif, request, ct));
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        crmApi.MapGet("/corporate/{cif}/enterprise-profile", async (
+            string cif, CBS.Application.Customers.Services.IModule8CrmService service, CancellationToken ct) =>
+        {
+            var result = await service.GetEnterpriseProfileAsync(cif, ct);
+            return result is null ? Results.NotFound() : Results.Ok(result);
+        });
+
+        crmApi.MapPost("/relationships", async (
+            LinkCustomerRelationshipRequest request,
+            CBS.Application.Customers.Services.IModule8CrmService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.LinkRelationshipAsync(request, ct));
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        crmApi.MapGet("/relationships/{cif}", async (
+            string cif, CBS.Application.Customers.Services.IModule8CrmService service, CancellationToken ct) =>
+            Results.Ok(await service.GetRelationshipsAsync(cif, ct)));
+
+        crmApi.MapPost("/bearers", async (
+            RegisterTransactionBearerRequest request,
+            CBS.Application.Customers.Services.IModule8CrmService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.RegisterBearerAsync(request, ct));
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        crmApi.MapGet("/bearers/account/{accountNumber}", async (
+            string accountNumber, CBS.Application.Customers.Services.IModule8CrmService service, CancellationToken ct) =>
+            Results.Ok(await service.GetBearersByAccountAsync(accountNumber, ct)));
+
+        crmApi.MapPost("/photos", async (
+            RegisterCustomerPhotoRequest request,
+            CBS.Application.Customers.Services.IModule8CrmService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.RegisterPhotoArtefactAsync(request, ct));
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        crmApi.MapGet("/photos/account/{accountNumber}", async (
+            string accountNumber, CBS.Application.Customers.Services.IModule8CrmService service, CancellationToken ct) =>
+            Results.Ok(await service.GetPhotosByAccountAsync(accountNumber, ct)));
+
+        crmApi.MapPost("/signatures/account/{accountNumber}/view", async (
+            string accountNumber, RecordSignatureViewRequest request,
+            CBS.Application.Customers.Services.IModule8CrmService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.RecordSignatureViewAsync(accountNumber, request, ct));
+            }
+            catch (Exception ex) when (ex is ArgumentException or KeyNotFoundException or InvariantViolationException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        crmApi.MapGet("/signatures/account/{accountNumber}/audit-history", async (
+            string accountNumber, CBS.Application.Customers.Services.IModule8CrmService service, CancellationToken ct) =>
+            Results.Ok(await service.GetSignatureViewAuditsAsync(accountNumber, ct)));
+
+        crmApi.MapPost("/customers/{cif}/profile-updates", async (
+            string cif, UpdateCustomerProfileRequest request,
+            CBS.Application.Customers.Services.IModule8CrmService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.UpdateCustomerProfileAsync(cif, request, ct));
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or KeyNotFoundException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        crmApi.MapGet("/customers/{cif}/change-history", async (
+            string cif, CBS.Application.Customers.Services.IModule8CrmService service, CancellationToken ct) =>
+            Results.Ok(await service.GetProfileChangeHistoryAsync(cif, ct)));
+
+        crmApi.MapGet("/reports/segmentation", async (
+            CBS.Application.Customers.Services.IModule8CrmService service, CancellationToken ct) =>
+            Results.Ok(await service.GetSegmentationReportAsync(ct)));
+
+        crmApi.MapGet("/reports/assets-liabilities-profitability", async (
+            string targetId, bool? isGroup,
+            CBS.Application.Customers.Services.IModule8CrmService service, CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.GetAssetLiabilityProfitabilityReportAsync(targetId, isGroup ?? false, ct));
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+        });
+
+        crmApi.MapGet("/reports/compliance-risk-matrix/{cif}", async (
+            string cif, CBS.Application.Customers.Services.IModule8CrmService service, CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.GetConsolidatedRiskReportAsync(cif, ct));
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { error = ex.Message });
+            }
+        });
+
+        crmApi.MapGet("/reports/correlations/{cifOrGroupId}", async (
+            string cifOrGroupId, CBS.Application.Customers.Services.IModule8CrmService service, CancellationToken ct) =>
+            Results.Ok(await service.GetCorrelationReportAsync(cifOrGroupId, ct)));
+
         // --- BACPS CHEQUE CLEARING DISHONOUR, RETURN MEMOS, BILLS FOR COLLECTION & IBP (BRPD Circular 12 Modules 1, 2 & 4) ---
         var clearingApi = app.MapGroup("/api/v1/clearing");
 

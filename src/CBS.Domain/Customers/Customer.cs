@@ -130,6 +130,33 @@ public class Customer : AggregateRoot<CifNumber>
         CorporateGroupId = groupId.Trim();
     }
 
+    public void UpdateContactAndStatus(
+        string? newMobile,
+        string? newEmail,
+        Address? newPresentAddress,
+        CustomerLifecycleStatus? newStatus)
+    {
+        if (Status == CustomerLifecycleStatus.Deceased && newStatus.HasValue && newStatus.Value != CustomerLifecycleStatus.Deceased)
+        {
+            throw new InvalidOperationException("Deceased customer profile cannot be reactivated or changed to another lifecycle status.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(newMobile))
+            MobileNumber = newMobile.Trim();
+
+        if (newEmail is not null)
+            EmailAddress = string.IsNullOrWhiteSpace(newEmail) ? null : newEmail.Trim();
+
+        if (newPresentAddress is not null)
+            PresentAddress = newPresentAddress;
+
+        if (newStatus.HasValue)
+        {
+            Status = newStatus.Value;
+            IsActive = Status == CustomerLifecycleStatus.Active;
+        }
+    }
+
     public void SubmitForApproval(string makerUserId)
     {
         if (string.IsNullOrWhiteSpace(makerUserId)) throw new ArgumentException("Maker ID required.", nameof(makerUserId));
@@ -178,6 +205,37 @@ public class Customer : AggregateRoot<CifNumber>
         NationalId = adultNid ?? throw new ArgumentNullException(nameof(adultNid), "Adult NID is required for transition.");
         Type = CustomerType.Individual;
         LegalGuardianCif = null;
+    }
+
+    // ARCHITECTURAL INTENT: Lifecycle & Contact Mutation Lock (BRPD Circular 12/2024 Module 8.1.2-x, 8.1.17-ii, 8.1.18-a).
+    // Once a customer is marked Deceased, reactivation or transition to another status is strictly prohibited.
+    public void UpdateContactAndStatus(
+        string? newMobile,
+        string? newEmail,
+        Address? newPresentAddress,
+        CustomerLifecycleStatus? newStatus)
+    {
+        if (Status == CustomerLifecycleStatus.Deceased &&
+            newStatus.HasValue &&
+            newStatus.Value != CustomerLifecycleStatus.Deceased)
+        {
+            throw new InvalidOperationException("Deceased customer profile cannot be reactivated or changed to another lifecycle status.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(newMobile))
+            MobileNumber = newMobile.Trim();
+
+        if (newEmail is not null)
+            EmailAddress = string.IsNullOrWhiteSpace(newEmail) ? null : newEmail.Trim();
+
+        if (newPresentAddress is not null)
+            PresentAddress = newPresentAddress;
+
+        if (newStatus.HasValue)
+        {
+            Status = newStatus.Value;
+            IsActive = Status == CustomerLifecycleStatus.Active;
+        }
     }
 
     public string ComputeDeduplicationFingerprint()
